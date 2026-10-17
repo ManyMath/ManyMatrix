@@ -19,23 +19,49 @@ dependencies:
   manymatrix:
     path: ../../flutter_plugin
   manyui:
-    path: ../../../ManyUI/manyui
+    git:
+      url: https://github.com/ManyMath/ManyUI.git
+      ref: 88ad8614877b8fd51f79b84376117b37882df11f
+      path: manyui
   manyui_hooks:
-    path: ../../../ManyUI/manyui_hooks
+    git:
+      url: https://github.com/ManyMath/ManyUI.git
+      ref: 88ad8614877b8fd51f79b84376117b37882df11f
+      path: manyui_hooks
   manyui_riverpod:
-    path: ../../../ManyUI/manyui_riverpod
+    git:
+      url: https://github.com/ManyMath/ManyUI.git
+      ref: 88ad8614877b8fd51f79b84376117b37882df11f
+      path: manyui_riverpod
   path: ^1.9.0
   path_provider: ^2.1.6
   # TODO(manymatrix): move session persistence to secure storage
   # (e.g. flutter_secure_storage) -- shared_preferences is plaintext.
   shared_preferences: ^2.4.0
 
-# The app builds on the manyui library, developed in lockstep from a sibling
-# checkout (../../../ManyUI). manyui is not yet published, so its packages'
-# hosted self-references are overridden to the sibling paths.
+# manyui is not yet published to pub.dev, so the ManyUI packages come from the
+# public git mirror pinned to a full commit SHA. manyui_hooks and
+# manyui_riverpod declare a hosted `manyui` dependency, which this override
+# points at the same pinned revision. Keep all four refs in sync.
+#
+# To develop against a local ManyUI checkout beside this repository, create an
+# untracked apps/ManyMatrix/pubspec_overrides.yaml (gitignored). It replaces
+# this dependency_overrides block, so list every ManyUI package in it. It also
+# rewrites pubspec.lock; do not commit those lockfile changes.
+#
+#   dependency_overrides:
+#     manyui:
+#       path: ../../../ManyUI/manyui
+#     manyui_hooks:
+#       path: ../../../ManyUI/manyui_hooks
+#     manyui_riverpod:
+#       path: ../../../ManyUI/manyui_riverpod
 dependency_overrides:
   manyui:
-    path: ../../../ManyUI/manyui
+    git:
+      url: https://github.com/ManyMath/ManyUI.git
+      ref: 88ad8614877b8fd51f79b84376117b37882df11f
+      path: manyui
 
 dev_dependencies:
   flutter_lints: ^5.0.0

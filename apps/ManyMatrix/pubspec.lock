@@ -343,23 +343,29 @@ packages:
   manyui:
     dependency: "direct main"
     description:
-      path: "../../../ManyUI/manyui"
-      relative: true
-    source: path
+      path: manyui
+      ref: "88ad8614877b8fd51f79b84376117b37882df11f"
+      resolved-ref: "88ad8614877b8fd51f79b84376117b37882df11f"
+      url: "https://github.com/ManyMath/ManyUI.git"
+    source: git
     version: "0.1.1"
   manyui_hooks:
     dependency: "direct main"
     description:
-      path: "../../../ManyUI/manyui_hooks"
-      relative: true
-    source: path
+      path: manyui_hooks
+      ref: "88ad8614877b8fd51f79b84376117b37882df11f"
+      resolved-ref: "88ad8614877b8fd51f79b84376117b37882df11f"
+      url: "https://github.com/ManyMath/ManyUI.git"
+    source: git
     version: "0.1.0-dev"
   manyui_riverpod:
     dependency: "direct main"
     description:
-      path: "../../../ManyUI/manyui_riverpod"
-      relative: true
-    source: path
+      path: manyui_riverpod
+      ref: "88ad8614877b8fd51f79b84376117b37882df11f"
+      resolved-ref: "88ad8614877b8fd51f79b84376117b37882df11f"
+      url: "https://github.com/ManyMath/ManyUI.git"
+    source: git
     version: "0.1.0-dev"
   matcher:
     dependency: transitive

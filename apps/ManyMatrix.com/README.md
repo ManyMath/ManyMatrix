@@ -14,10 +14,9 @@ From the repository root, run:
 ./apps/ManyMatrix.com/tool/build_web.sh
 ```
 
-The build requires Flutter, `wasm-pack`, the Rust `wasm32-unknown-unknown`
-target, and the sibling `ManyUI` checkout. It builds the Rust web runtime and
-Flutter client with a `/chat/` base path, then creates the deployable directory
-at `apps/ManyMatrix.com/build/dist`.
+The build requires Flutter, `wasm-pack`, and the Rust `wasm32-unknown-unknown`
+target. It builds the Rust web runtime and Flutter client with a `/chat/` base
+path, then creates the deployable directory at `apps/ManyMatrix.com/build/dist`.
 
 Verify an existing distribution without rebuilding it:
 

@@ -7,14 +7,14 @@ to use its MV3 offscreen transport.
 
 ## Web development
 
-Requirements: Flutter, Rust with `wasm32-unknown-unknown`, `wasm-pack`, Node.js
-18 or newer, and the sibling `ManyUI` checkout used by the app's path
-dependencies. Browser E2E uses Puppeteer's bundled Chrome.
+Requirements: Flutter, Rust with `wasm32-unknown-unknown`, `wasm-pack`, and
+Node.js 18 or newer. Browser E2E uses Puppeteer's bundled Chrome.
 
-CI reproduces that sibling layout with the read-only
-`MANYUI_CHECKOUT_TOKEN` secret and pins the compatible ManyUI revision directly
-as a full commit SHA. Push coordinated ManyUI changes before the ManyMatrix
-changes that consume them, then update the workflow pin.
+The ManyUI packages are git dependencies on the public mirror, pinned to a full
+commit SHA in `pubspec.yaml`. Push coordinated ManyUI changes to the mirror
+before the ManyMatrix changes that consume them, then bump the pin. For local
+ManyUI development, put path overrides in an untracked `pubspec_overrides.yaml`
+as shown in the `pubspec.yaml` comment.
 
 Build the complete development bundle from the repository root:
 

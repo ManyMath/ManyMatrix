@@ -72,13 +72,14 @@ running `cargo check` against it.
 
 This project uses a Dart/Flutter workspace at the repository root.
 
-The ManyMatrix app also resolves `../../../ManyUI` as a sibling checkout. CI
-must define `MANYUI_CHECKOUT_TOKEN` as a read-only token that can clone the
-private `sneurlax/manyui` repository. The workflows pin the compatible ManyUI
-revision directly as a full commit SHA. Push coordinated ManyUI changes first,
-then update that workflow pin before running the Matrix Flutter or web E2E
-lanes. The jobs check out this repository as `ManyMatrix/` and ManyUI beside it
-as `ManyUI/`.
+The ManyMatrix app (`apps/ManyMatrix`) is a standalone Flutter package outside
+that workspace. It pulls ManyUI from the public mirror at
+https://github.com/ManyMath/ManyUI.git as git dependencies pinned to a full
+commit SHA in `apps/ManyMatrix/pubspec.yaml`, so a single clone of this
+repository is enough to build it. Push coordinated ManyUI changes to the mirror
+first, then bump that pin. To work against a local ManyUI checkout instead, use
+an untracked `apps/ManyMatrix/pubspec_overrides.yaml`; the comment in the app's
+`pubspec.yaml` shows the snippet.
 
 See [flutter_plugin/README.md](flutter_plugin/README.md) for how to use the `manymatrix` plugin as a `path:` dependency in your own app.
 

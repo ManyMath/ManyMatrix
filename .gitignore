@@ -8,6 +8,8 @@
 .pub/
 .flutter-plugins-dependencies
 build/
+# Local dependency overrides, e.g. a ManyUI checkout (see apps/ManyMatrix/pubspec.yaml).
+pubspec_overrides.yaml
 
 # Android
 **/*.iml
