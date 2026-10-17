@@ -7,6 +7,11 @@ is workspace-wide (all publishable crates share one version, see
 
 ## [Unreleased]
 
+- Build: isolate test-server dependencies, patches, Cargo config and lockfile in
+  `testing/`. Shipping SDK crates now resolve registry dependencies without
+  the homeserver's exhaustive-types flag. Package consumer verification runs
+  outside both workspaces; embedded SDK integration remains a separate gate.
+
 - Fix: `logout()` left the client reporting a live session: matrix-sdk keeps
   the revoked tokens in memory, so `logged_in()` stayed true and
   `current_session_json()` returned a dead session that a caller persisting
@@ -217,9 +222,10 @@ is workspace-wide (all publishable crates share one version, see
   implements). All 10 `test-harness` e2e scenarios pass against it.
 - Package/release metadata: real `[workspace.package]` fields, dual
   MIT/Apache-2.0 `LICENSE-*` files, this changelog, `scripts/release.sh`.
-- Documented git dependency publishing path (PUB-01): `cargo publish` to
-  crates.io is still blocked on an upstream `ruma-client-api` fix, but
-  `manymatrix-core` can be consumed today via `git = "..."` without any
+- Earlier git dependency publishing path (PUB-01): at that time `cargo publish`
+  was blocked by the global test-server config (resolved by the workspace
+  isolation above), while
+  `manymatrix-core` could be consumed via `git = "..."` without any
   extra patching, verified with a new `scripts/verify_git_dependency.sh`
   regression script and documented in a new README "Consuming
   manymatrix-core" section.

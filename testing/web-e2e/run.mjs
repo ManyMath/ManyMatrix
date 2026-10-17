@@ -13,7 +13,7 @@
 //                              Chrome for Testing, branded Chrome >=137 removed
 //                              --load-extension, so plain google-chrome won't work)
 //        EXTENSION_DIR         built extension (default: flutter_plugin/example/build/extension)
-//        ACTOR_BIN             actor binary (default: target/debug/web_e2e_actor)
+//        ACTOR_BIN             actor binary (default: testing/target/debug/web_e2e_actor)
 
 import { spawn } from 'node:child_process';
 import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -33,7 +33,7 @@ if (!['embedded', 'hosted-synapse', 'hosted-tuwunel'].includes(serverKind)) {
 const CHROME_BIN = process.env.CHROME_BIN; // undefined -> bundled Chrome for Testing
 const EXTENSION_DIR =
   process.env.EXTENSION_DIR ?? join(repoRoot, 'flutter_plugin/example/build/extension');
-const ACTOR_BIN = process.env.ACTOR_BIN ?? join(repoRoot, 'target/debug/web_e2e_actor');
+const ACTOR_BIN = process.env.ACTOR_BIN ?? join(repoRoot, 'testing/target/debug/web_e2e_actor');
 
 const E2E_PAGE_JS = `
 window.mmEvents = [];

@@ -23,8 +23,8 @@ Usage: scripts/release.sh <command> [args]
 Commands:
   check              Run the roadmap verification gates, then `cargo publish
                       --dry-run` for each publishable crate (core, cli, ffi)
-                      in dependency order. Does not touch the network beyond
-                      the dry-run's registry index check.
+                      in dependency order. May download dependencies, but
+                      never uploads a crate.
   version <X.Y.Z>     Bump the Rust workspace version (root [workspace.package]
                       plus each crate's own `version` and any pinned
                       `path = "..." , version = "..."` dependency) to X.Y.Z
@@ -36,40 +36,38 @@ Commands:
                       yourself when ready.
   help                Show this help.
 
-Known blocker (see CHANGELOG.md "Unreleased"): this workspace depends on a
-`[patch.crates-io]` override for ruma-client-api (vendor/ruma-client-api-0.22.1)
-to compile against matrix-sdk 0.16.0. Cargo patches are workspace-local and are
-NOT applied when verifying a packaged tarball or when a downstream consumer
-depends on the crate from crates.io, so `cargo publish` currently fails
-verification (E0004 in ruma-client-api's NewPushRule match). Publishing to
-crates.io is blocked until upstream ruma-client-api ships the fix or the
-patch is dropped. `check` still runs the dry-run so this stays visible.
+The shipping SDK and testing infrastructure have independent workspaces and
+lockfiles. Test-server patches stay in testing/. Run scripts/compatibility.sh
+embedded separately to exercise SDK behavior against the embedded server.
+CLI and FFI registry dry-runs require their declared core version to be hosted;
+a coordinated local core candidate is not proof of that public dependency path.
 USAGE
 }
 
 cmd_check() {
-  echo "==> cargo check --workspace --exclude manymatrix-web"
-  cargo check --workspace --exclude manymatrix-web
-  echo "==> cargo check -p manymatrix-web --target wasm32-unknown-unknown"
-  cargo check -p manymatrix-web --target wasm32-unknown-unknown
-  echo "==> cargo test --workspace --exclude manymatrix-web"
-  cargo test --workspace --exclude manymatrix-web
+  echo "==> cargo check --locked --workspace --exclude manymatrix-web"
+  cargo check --locked --workspace --exclude manymatrix-web
+  echo "==> cargo check --locked -p manymatrix-web --target wasm32-unknown-unknown"
+  cargo check --locked -p manymatrix-web --target wasm32-unknown-unknown
+  echo "==> cargo test --locked --workspace --exclude manymatrix-web"
+  cargo test --locked --workspace --exclude manymatrix-web
   echo "==> flutter analyze (flutter_plugin)"
   (cd flutter_plugin && flutter analyze)
+
+  scripts/verify_core_package.sh
 
   local failed=0
   for crate in "${PUBLISHABLE_CRATES[@]}"; do
     echo "==> cargo publish --dry-run -p $crate"
     if ! cargo publish --dry-run -p "$crate" --allow-dirty; then
-      echo "!!  $crate failed dry-run verification (see known blocker in 'scripts/release.sh help')"
+      echo "!!  $crate failed dry-run verification (inspect dependency availability and package verification errors)"
       failed=1
     fi
   done
 
   if [ "$failed" -ne 0 ]; then
     echo
-    echo "One or more crates failed 'cargo publish --dry-run'. This is expected"
-    echo "while the ruma-client-api patch is required, see 'scripts/release.sh help'."
+    echo "One or more crates failed cargo publish --dry-run; candidates are not registry-ready."
     return 1
   fi
   echo "All publishable crates passed dry-run verification."
@@ -90,7 +88,9 @@ cmd_version() {
   done
 
   echo "==> updating Cargo.lock"
-  cargo update --workspace --offline 2>/dev/null || cargo check --workspace --exclude manymatrix-web >/dev/null
+  cargo update --workspace --offline 2>/dev/null || cargo update --workspace
+
+  (cd testing && cargo update --workspace)
 
   echo
   echo "Rust crates now at $new_version. Remaining manual steps:"

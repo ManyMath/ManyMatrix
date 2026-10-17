@@ -26,23 +26,23 @@ USAGE
 }
 
 run_embedded() {
-  cargo test -p test-harness
+  scripts/testing-cargo.sh test --locked -p test-harness
 }
 
 run_report() {
-  cargo test -p test-harness compatibility_report --no-default-features --features embedded-tests -- --nocapture
+  scripts/testing-cargo.sh test --locked -p test-harness compatibility_report --no-default-features --features embedded-tests -- --nocapture
 }
 
 run_docker() {
-  cargo test -p test-harness compatibility_report --features docker-tests -- --nocapture
+  scripts/testing-cargo.sh test --locked -p test-harness compatibility_report --features docker-tests -- --nocapture
 }
 
 run_shadow() {
-  cargo test -p test-harness --test shadow --no-default-features --features shadow-tests -- --nocapture
+  scripts/testing-cargo.sh test --locked -p test-harness --test shadow --no-default-features --features shadow-tests -- --nocapture
 }
 
 run_shadow_multi() {
-  cargo test -p test-harness --test shadow --no-default-features --features shadow-tests -- multi_homeserver_message_delivery_over_shadow --ignored --nocapture
+  scripts/testing-cargo.sh test --locked -p test-harness --test shadow --no-default-features --features shadow-tests -- multi_homeserver_message_delivery_over_shadow --ignored --nocapture
 }
 
 run_hosted() {
@@ -57,7 +57,7 @@ run_hosted() {
       exit 64
     fi
   done
-  cargo test -p test-harness --no-default-features --features hosted-tests -- hosted
+  scripts/testing-cargo.sh test --locked -p test-harness --no-default-features --features hosted-tests -- hosted
 }
 
 command="${1:-help}"

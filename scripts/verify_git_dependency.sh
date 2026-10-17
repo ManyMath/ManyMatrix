@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
-# Verifies that manymatrix-core can be consumed as a `git` Cargo dependency
-# without the workspace-local ruma-client-api vendor patch (PUB-01). See the
-# README's "Consuming manymatrix-core" section: an actual `cargo publish` to
-# crates.io is blocked upstream, but downstream consumers can already depend
-# on this repo directly via `git`.
+# Verify the committed shipping core as a Git dependency, outside either
+# workspace and without the testing workspace's patches or compiler flags.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

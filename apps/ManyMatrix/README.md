@@ -107,7 +107,7 @@ cargo check -p manymatrix-web --target wasm32-unknown-unknown
 node --test apps/ManyMatrix/test_web/*.mjs
 (cd apps/ManyMatrix && flutter test)
 scripts/build_manymatrix_web.sh
-cargo build -p test-harness --bin web_e2e_actor
+scripts/testing-cargo.sh build --locked -p test-harness --bin web_e2e_actor
 (cd testing/web-e2e && npm ci)
 node testing/web-e2e/ordinary_matrix.mjs
 node testing/web-e2e/full_app.mjs

@@ -3,74 +3,123 @@ name: Core CI
 # Runs the fast, infra-free verification gates (no Docker, no hosted
 # homeservers) on every push and PR against main or dev: cargo check across the
 # native workspace, the wasm target check + build for manymatrix-web, the
-# default embedded-Tuwunel test suite, and Flutter analysis/tests for the
+# isolated embedded-Tuwunel test suite, and Flutter analysis/tests for the
 # plugin and ManyMatrix app. Complements
 # docker-compat.yml (Docker-tier homeservers) and hosted-e2e.yml (permanently
 # hosted homeservers + web/extension E2E), which cover slower, infra-backed
 # tiers on push to main and dev only.
 on:
   push:
-    branches: [main, dev]
+    branches: [main, dev, "maintenance/isolate-testing-workspace"]
   pull_request:
     branches: [main, dev]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
+  CARGO_HOME: ${{ runner.temp }}/manymatrix-cargo-${{ github.run_id }}-${{ github.job }}
+  DO_NOT_TRACK: "1"
+  CI: "true"
+  FLUTTER_SUPPRESS_ANALYTICS: "true"
+  DASH__SUPPRESS_ANALYTICS: "true"
+  RUSTUP_TOOLCHAIN: "1.89.0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  CARGO_BUILD_JOBS: "3"
 
 jobs:
   native-check:
     name: cargo check + test (native workspace)
-    runs-on: ubuntu-latest
+    runs-on: manymath-maintenance-linux-x64
     steps:
+      - name: Require the private primary forge
+        env:
+          PRIMARY_SERVER: ${{ github.server_url }}
+        run: test "$PRIMARY_SERVER" = 'https://git.manymath.com'
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: 1.89.0
-      - uses: Swatinem/rust-cache@v2
-      - name: Install libclang (bindgen/zstd-sys build dependency, e.g. via RocksDB)
-        run: sudo apt-get update && sudo apt-get install -y libclang-dev
+      - name: Verify provisioned Rust toolchain
+        run: |
+          rustc --version
+          cargo --version
       - name: cargo check --workspace --exclude manymatrix-web
         # --locked fails fast when Cargo.toml changed without the lockfile.
         run: cargo check --locked --workspace --exclude manymatrix-web
-      - name: cargo test --workspace --exclude manymatrix-web (default embedded tier)
+      - name: cargo test --workspace --exclude manymatrix-web (shipping SDK)
         run: |
           ulimit -n 65536 || ulimit -n "$(ulimit -Hn)" || true
           ulimit -n
           cargo test --locked --workspace --exclude manymatrix-web
+      - name: Packaged core consumer
+        run: bash scripts/verify_core_package.sh
       - name: scripts/verify_git_dependency.sh (PUB-01 consumption path)
         run: bash scripts/verify_git_dependency.sh
 
+  embedded-tests:
+    name: Embedded server workspace and SDK integration
+    runs-on: manymath-maintenance-linux-x64
+    steps:
+      - name: Require the private primary forge
+        env:
+          PRIMARY_SERVER: ${{ github.server_url }}
+        run: test "$PRIMARY_SERVER" = 'https://git.manymath.com'
+      - uses: actions/checkout@v4
+      - name: Verify provisioned Rust toolchain
+        run: |
+          rustc --version
+          cargo --version
+      - name: Verify provisioned embedded server build dependencies
+        run: |
+          command -v clang
+          python3 -c 'import ctypes; ctypes.CDLL("libclang-18.so")'
+      - name: Compile testing workspace
+        run: scripts/testing-cargo.sh check --locked --workspace --all-targets --features test-harness/shadow-tests
+      - name: SDK integration against embedded Tuwunel
+        run: |
+          ulimit -n 65536 || ulimit -n "$(ulimit -Hn)" || true
+          scripts/testing-cargo.sh test --locked -p test-harness -- --test-threads=2
+
   wasm-check:
     name: cargo check + wasm-pack build (manymatrix-web)
-    runs-on: ubuntu-latest
+    runs-on: manymath-maintenance-linux-x64
     steps:
+      - name: Require the private primary forge
+        env:
+          PRIMARY_SERVER: ${{ github.server_url }}
+        run: test "$PRIMARY_SERVER" = 'https://git.manymath.com'
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: 1.89.0
-          targets: wasm32-unknown-unknown
-      - uses: Swatinem/rust-cache@v2
+      - name: Verify provisioned Rust toolchain
+        run: |
+          rustc --version
+          cargo --version
+          rustup target list --installed --toolchain "$RUSTUP_TOOLCHAIN" | grep -Fx wasm32-unknown-unknown
       - name: cargo check -p manymatrix-web --target wasm32-unknown-unknown
         run: cargo check --locked -p manymatrix-web --target wasm32-unknown-unknown
-      - name: Install wasm-pack
-        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+      - name: Install pinned wasm-pack in this job's temporary directory
+        run: cargo install wasm-pack --version 0.13.1 --locked --root "$RUNNER_TEMP/manymatrix-wasm-tools"
       - name: wasm-pack build --target web --release crates/web
-        run: wasm-pack build --target web --release crates/web
+        run: '"$RUNNER_TEMP/manymatrix-wasm-tools/bin/wasm-pack" build --target web --release crates/web -- --locked'
       - name: Browser Worker protocol tests
         run: node --test apps/ManyMatrix/test_web/*.mjs
 
   flutter-test:
     name: Flutter analyze + test
-    runs-on: ubuntu-latest
+    runs-on: manymath-maintenance-linux-x64
     steps:
+      - name: Require the private primary forge
+        env:
+          PRIMARY_SERVER: ${{ github.server_url }}
+        run: test "$PRIMARY_SERVER" = 'https://git.manymath.com'
       - name: Checkout ManyMatrix
         uses: actions/checkout@v4
         with:
           path: ManyMatrix
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
+      - name: Verify provisioned Flutter and Dart
+        run: |
+          flutter --version --machine | python3 -c 'import json,sys; v=json.load(sys.stdin); assert v["frameworkVersion"] == "3.47.2" and v["dartSdkVersion"].split()[0] == "3.13.2", v'
+          flutter --version
       - name: Analyze and test Flutter plugin
         working-directory: ManyMatrix/flutter_plugin
         run: |

@@ -7,14 +7,14 @@ The test harness owns ManyMatrix end-to-end homeserver tiers and compatibility r
 Embedded Tuwunel is the default fast local tier:
 
 ```bash
-cargo test -p test-harness
+scripts/testing-cargo.sh test --locked -p test-harness
 scripts/compatibility.sh embedded
 ```
 
 Generate the embedded compatibility report:
 
 ```bash
-cargo test -p test-harness compatibility_report --no-default-features --features embedded-tests -- --nocapture
+scripts/testing-cargo.sh test --locked -p test-harness compatibility_report --no-default-features --features embedded-tests -- --nocapture
 scripts/compatibility.sh report
 ```
 
@@ -27,10 +27,10 @@ target/compat/compatibility-report.json
 Docker and Shadow are opt-in. They are not part of the default test command:
 
 ```bash
-cargo test -p test-harness compatibility_report --features docker-tests -- --nocapture
+scripts/testing-cargo.sh test --locked -p test-harness compatibility_report --features docker-tests -- --nocapture
 scripts/compatibility.sh docker
 
-cargo test -p test-harness --test shadow --no-default-features --features shadow-tests -- --nocapture
+scripts/testing-cargo.sh test --locked -p test-harness --test shadow --no-default-features --features shadow-tests -- --nocapture
 scripts/compatibility.sh shadow
 ```
 
@@ -41,7 +41,7 @@ scripts/compatibility.sh shadow
 Generate the embedded Tuwunel compatibility baseline:
 
 ```bash
-cargo test -p test-harness compatibility_report --no-default-features --features embedded-tests
+scripts/testing-cargo.sh test --locked -p test-harness compatibility_report --no-default-features --features embedded-tests
 ```
 
 The report is written to:
@@ -55,13 +55,13 @@ The embedded run is the default fast local tier. It records server metadata, `/_
 Compile the Docker-inclusive tier:
 
 ```bash
-cargo test -p test-harness --features docker-tests --no-run
+scripts/testing-cargo.sh test --locked -p test-harness --features docker-tests --no-run
 ```
 
 Run the Docker-inclusive compatibility report when Docker is available:
 
 ```bash
-cargo test -p test-harness compatibility_report --features docker-tests
+scripts/testing-cargo.sh test --locked -p test-harness compatibility_report --features docker-tests
 ```
 
 Docker coverage includes Synapse and Docker Tuwunel in addition to embedded Tuwunel. Synapse is pinned as the reference homeserver image:
@@ -77,14 +77,14 @@ Docker Tuwunel is alternate-server coverage. Embedded Tuwunel remains the defaul
 Shadow tests are optional and Linux-only:
 
 ```bash
-cargo test -p test-harness --test shadow --no-default-features --features shadow-tests -- --nocapture
+scripts/testing-cargo.sh test --locked -p test-harness --test shadow --no-default-features --features shadow-tests -- --nocapture
 scripts/compatibility.sh shadow
 ```
 
 The standard Shadow tier includes single-homeserver latency scenarios and encrypted-message latency coverage. The multi-homeserver scenario with clients on distinct homeservers is ignored because upstream two-server Tuwunel federation under Shadow can take tens of minutes; run it explicitly when needed:
 
 ```bash
-cargo test -p test-harness --test shadow --no-default-features --features shadow-tests -- multi_homeserver_message_delivery_over_shadow --ignored --nocapture
+scripts/testing-cargo.sh test --locked -p test-harness --test shadow --no-default-features --features shadow-tests -- multi_homeserver_message_delivery_over_shadow --ignored --nocapture
 scripts/compatibility.sh shadow-multi
 ```
 

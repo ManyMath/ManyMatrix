@@ -1,0 +1,54 @@
+# Test infrastructure has its own dependency resolution and compiler flags.
+# Run Cargo from testing/ (or use scripts/testing-cargo.sh) to load its config.
+[workspace]
+resolver = "2"
+members = ["test-harness", "shadow-common", "shadow-client"]
+exclude = ["tuwunel"]
+
+[workspace.package]
+edition = "2021"
+license = "MIT OR Apache-2.0"
+[workspace.dependencies]
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+tracing = "=0.1.43"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+url = "2"
+reqwest = { version = "0.11", default-features = false, features = ["rustls-tls"] }
+
+[profile.release]
+panic = "unwind"
+lto = true
+codegen-units = 1
+strip = "symbols"
+
+[profile.shadow]
+inherits = "release"
+strip = "symbols"
+debug = false
+
+[patch.crates-io.core_affinity]
+git = "https://github.com/matrix-construct/core_affinity_rs"
+rev = "ff148c2985cbaff3e6e953d45cda4d7696f38d75"
+
+[patch.crates-io.event-listener]
+path = "vendor/event-listener-5.4.1"
+
+[patch.crates-io.async-channel]
+path = "vendor/async-channel-2.5.0"
+
+[patch.crates-io.ruma-client-api]
+path = "vendor/ruma-client-api-0.22.1"
+
+[patch."https://github.com/sneurlax/tuwunel"]
+tuwunel-embed = { path = "tuwunel/src/embed" }
+tuwunel = { path = "tuwunel/src/main" }
+tuwunel_core = { path = "tuwunel/src/core" }
+tuwunel_admin = { path = "tuwunel/src/admin" }
+tuwunel_database = { path = "tuwunel/src/database" }
+tuwunel_macros = { path = "tuwunel/src/macros" }
+tuwunel_service = { path = "tuwunel/src/service" }
+tuwunel_api = { path = "tuwunel/src/api" }
+tuwunel_router = { path = "tuwunel/src/router" }

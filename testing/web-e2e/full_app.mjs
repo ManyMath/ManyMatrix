@@ -14,7 +14,7 @@ import puppeteer from 'puppeteer';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const actorBinary =
-  process.env.ACTOR_BIN ?? resolve(repoRoot, 'target/debug/web_e2e_actor');
+  process.env.ACTOR_BIN ?? resolve(repoRoot, 'testing/target/debug/web_e2e_actor');
 const webRoot = resolve(repoRoot, 'apps/ManyMatrix/build/web');
 
 class Actor {

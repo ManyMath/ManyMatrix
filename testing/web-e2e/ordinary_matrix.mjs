@@ -13,7 +13,7 @@ import puppeteer from 'puppeteer';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const actorBinary =
-  process.env.ACTOR_BIN ?? join(repoRoot, 'target/debug/web_e2e_actor');
+  process.env.ACTOR_BIN ?? join(repoRoot, 'testing/target/debug/web_e2e_actor');
 const appPkg = join(repoRoot, 'apps/ManyMatrix/web/pkg');
 const cratePkg = join(repoRoot, 'crates/web/pkg');
 const pkgDirectory = existsSync(join(appPkg, 'manymatrix_web_bg.wasm'))

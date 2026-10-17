@@ -20,16 +20,16 @@ flutter_plugin/, Dart/Flutter plugin and its example app
 apps/
   ManyMatrix/, the ManyMatrix client app
   ManyMatrix.com/, the project website
-testing/, E2E test harness (embedded, Docker, hosted, and Shadow tiers), web E2E, in-tree Tuwunel
-vendor/, locally patched crates referenced from Cargo.toml's [patch] section
+testing/, separate Cargo workspace for E2E harnesses, web E2E and in-tree Tuwunel
+  vendor/, test-server patches scoped to testing/Cargo.toml
 scripts/, compatibility, release, and web build wrappers
 ```
 
 ## Testing
 
-- `cargo test -p test-harness` runs the default embedded Tuwunel tier without Docker.
-- `cargo test -p test-harness --features docker-tests` re-enables the Docker tiers (Synapse, Tuwunel, Continuwuity, and Dendrite).
-- `cargo test -p test-harness --test shadow --no-default-features --features shadow-tests -- --nocapture` runs the Shadow latency scenario.
+- `scripts/testing-cargo.sh test --locked -p test-harness` runs the default embedded Tuwunel tier without Docker.
+- `scripts/testing-cargo.sh test --locked -p test-harness --features docker-tests` re-enables the Docker tiers (Synapse, Tuwunel, Continuwuity, and Dendrite).
+- `scripts/testing-cargo.sh test --locked -p test-harness --test shadow --no-default-features --features shadow-tests -- --nocapture` runs the Shadow latency scenario.
 
 Deterministic compatibility commands are also available through the local wrapper:
 
@@ -51,22 +51,27 @@ Docker and Shadow are sufficient for local compatibility validation. Public fede
 
 ## Consuming manymatrix-core
 
-`manymatrix-core` is not yet published to crates.io, `cargo publish` is blocked on an
-upstream `ruma-client-api` fix (see `CHANGELOG.md`). In the
-meantime, depend on it directly via `git`:
+The shipping workspace contains core, CLI, FFI, and WASM crates. It uses registry
+sources without test-server patches or `ruma_unstable_exhaustive_types`. The
+independent `testing/` workspace retains the embedded server's pinned forks,
+patches, lockfile, and compiler configuration. Use `scripts/testing-cargo.sh`
+from the repository root: `--manifest-path` alone does not load Cargo config
+from the manifest's directory. See [testing/README.md](testing/README.md).
+
+`scripts/verify_core_package.sh` packages core with Cargo's real file selection,
+extracts the candidate outside this repository, and checks a fresh downstream
+consumer and checks the included license texts. Root `LICENSE-MIT` and
+`LICENSE-APACHE` are canonical; publishable crates carry byte-identical copies
+so Cargo includes both license texts. The verifier never uploads a crate. `scripts/verify_git_dependency.sh` separately
+checks the committed Git dependency path. Private candidate checks do not imply
+that a new version is available on crates.io or on the public GitHub mirror.
+
+For a public Git dependency, select an owner-mirrored commit:
 
 ```toml
 [dependencies]
-manymatrix-core = { git = "https://github.com/sneurlax/manymatrix", rev = "<commit-sha>" }
+manymatrix-core = { git = "https://github.com/ManyMath/ManyMatrix", rev = "<owner-mirrored-commit-sha>" }
 ```
-
-This works today without any extra patching on the consumer side: the workspace-local
-`[patch.crates-io.ruma-client-api]` vendor patch (needed for our own build, which sets
-`--cfg ruma_unstable_exhaustive_types` via `.cargo/config.toml`) does not apply to, and
-is not needed by, downstream consumers, since that `rustflag` is scoped to this
-repository's own build tree. `scripts/verify_git_dependency.sh` regression-tests this
-path by scaffolding a scratch crate that depends on `manymatrix-core` via `git` and
-running `cargo check` against it.
 
 ## Flutter Workspace
 

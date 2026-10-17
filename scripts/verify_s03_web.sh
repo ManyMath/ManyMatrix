@@ -20,7 +20,7 @@ echo "[verify-s03] 2/5 build extension"
 [[ -d flutter_plugin/example/build/extension ]] || fail "extension dir missing"
 
 echo "[verify-s03] 3/5 build web_e2e_actor"
-cargo build -p test-harness --bin web_e2e_actor --no-default-features --features hosted-tests \
+scripts/testing-cargo.sh build --locked -p test-harness --bin web_e2e_actor --no-default-features --features hosted-tests \
   || fail "web_e2e_actor build"
 
 echo "[verify-s03] 4/5 npm install (testing/web-e2e)"

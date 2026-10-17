@@ -16,7 +16,7 @@ switching accounts, and final session/IndexedDB cleanup.
 
 ```sh
 scripts/build_manymatrix_web.sh
-cargo build -p test-harness --bin web_e2e_actor
+scripts/testing-cargo.sh build --locked -p test-harness --bin web_e2e_actor
 (cd testing/web-e2e && npm ci)
 node testing/web-e2e/ordinary_matrix.mjs
 node testing/web-e2e/full_app.mjs

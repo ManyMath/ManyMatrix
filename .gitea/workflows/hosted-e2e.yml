@@ -62,7 +62,7 @@ jobs:
       - name: Install libclang (bindgen/zstd-sys build dependency via tuwunel-embed's RocksDB)
         run: sudo apt-get update && sudo apt-get install -y libclang-dev
       - name: Build embedded web_e2e_actor
-        run: cargo build -p test-harness --bin web_e2e_actor
+        run: scripts/testing-cargo.sh build --locked -p test-harness --bin web_e2e_actor
       - name: Install harness deps and Chrome
         run: |
           # The runner image ships with stale apt lists; --install-deps runs
@@ -82,7 +82,7 @@ jobs:
       - name: Extension E2E against embedded Tuwunel
         run: EXTENSION_DIR="$RUNNER_TEMP/min-extension" node testing/web-e2e/run.mjs embedded
       - name: Build hosted web_e2e_actor
-        run: cargo build -p test-harness --bin web_e2e_actor --no-default-features --features hosted-tests
+        run: scripts/testing-cargo.sh build --locked -p test-harness --bin web_e2e_actor --no-default-features --features hosted-tests
       - name: Web E2E against hosted Synapse
         run: EXTENSION_DIR="$RUNNER_TEMP/min-extension" node testing/web-e2e/run.mjs hosted-synapse
       - name: Web E2E against hosted Tuwunel

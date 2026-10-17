@@ -1,5 +1,6 @@
 # Rust
 /target
+/testing/target
 
 # Dart/Flutter
 .dart_tool/
@@ -67,8 +68,8 @@ __pycache__/
 *.pyc
 .venv/
 venv/
-# vendor/ is deliberately tracked: it holds locally patched crates that
-# Cargo.toml's [patch] section points at.
+# testing/vendor/ is deliberately tracked: it holds locally patched crates that
+# testing/Cargo.toml's [patch] section points at.
 *.log
 coverage/
 .cache/
@@ -77,3 +78,4 @@ tmp/
 # Local homeserver config for manual testing (see testing/tuwunel). Anchored
 # to the repository root so testing/tuwunel's own tracked example stays visible.
 /tuwunel-example.toml
+/testing/tuwunel-example.toml

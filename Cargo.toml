@@ -5,11 +5,8 @@ members = [
     "crates/cli",
     "crates/ffi",
     "crates/web",
-    "testing/test-harness",
-    "testing/shadow-common",
-    "testing/shadow-client",
 ]
-exclude = ["testing/tuwunel"]
+exclude = ["testing"]
 
 [workspace.package]
 edition = "2021"
@@ -44,32 +41,3 @@ panic = "unwind"
 lto = true
 codegen-units = 1
 strip = "symbols"
-
-[profile.shadow]
-inherits = "release"
-strip = "symbols"
-debug = false
-
-[patch.crates-io.core_affinity]
-git = "https://github.com/matrix-construct/core_affinity_rs"
-rev = "ff148c2985cbaff3e6e953d45cda4d7696f38d75"
-
-[patch.crates-io.event-listener]
-path = "vendor/event-listener-5.4.1"
-
-[patch.crates-io.async-channel]
-path = "vendor/async-channel-2.5.0"
-
-[patch.crates-io.ruma-client-api]
-path = "vendor/ruma-client-api-0.22.1"
-
-[patch."https://github.com/sneurlax/tuwunel"]
-tuwunel-embed = { path = "testing/tuwunel/src/embed" }
-tuwunel = { path = "testing/tuwunel/src/main" }
-tuwunel_core = { path = "testing/tuwunel/src/core" }
-tuwunel_admin = { path = "testing/tuwunel/src/admin" }
-tuwunel_database = { path = "testing/tuwunel/src/database" }
-tuwunel_macros = { path = "testing/tuwunel/src/macros" }
-tuwunel_service = { path = "testing/tuwunel/src/service" }
-tuwunel_api = { path = "testing/tuwunel/src/api" }
-tuwunel_router = { path = "testing/tuwunel/src/router" }

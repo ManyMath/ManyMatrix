@@ -655,7 +655,7 @@ fn ensure_shadow_host_requirements() -> Result<()> {
 
 fn workspace_root() -> Result<PathBuf> {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
+        .join("..")
         .canonicalize()
         .context("failed to determine workspace root")
 }
@@ -677,6 +677,7 @@ fn build_shadow_client_binary(workspace_root: &Path) -> Result<PathBuf> {
     run_command(
         Command::new("cargo").current_dir(workspace_root).args([
             "build",
+            "--locked",
             "--profile",
             "shadow",
             "-p",
