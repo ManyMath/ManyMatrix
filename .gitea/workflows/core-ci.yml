@@ -10,7 +10,7 @@ name: Core CI
 # tiers on push to main and dev only.
 on:
   push:
-    branches: [main, dev, "maintenance/isolate-testing-workspace"]
+    branches: [main, dev, "maintenance/**"]
   pull_request:
     branches: [main, dev]
   workflow_dispatch:
@@ -120,6 +120,9 @@ jobs:
         run: |
           flutter --version --machine | python3 -c 'import json,sys; v=json.load(sys.stdin); assert v["frameworkVersion"] == "3.47.2" and v["dartSdkVersion"].split()[0] == "3.13.2", v'
           flutter --version
+      - name: Verify installed site font notices
+        working-directory: ManyMatrix
+        run: python3 apps/ManyMatrix.com/tool/verify_font_notices.py apps/ManyMatrix.com/site/assets/brand/fonts
       - name: Analyze and test Flutter plugin
         working-directory: ManyMatrix/flutter_plugin
         run: |
