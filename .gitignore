@@ -32,6 +32,8 @@ externalNativeBuild/
 **/Pods
 **/DerivedData
 **/Runner.xcworkspace
+!apps/ManyMatrix/macos/Runner.xcworkspace/
+!apps/ManyMatrix/macos/Runner.xcworkspace/**
 **/xcuserdata
 **/config.h
 **/module.modulemap
