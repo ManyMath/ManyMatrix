@@ -219,9 +219,13 @@ mod tests {
     }
 
     #[test]
-    fn default_report_path_uses_target_compat() {
+    fn default_report_path_uses_configured_compat_directory() {
         let path = default_report_path();
-        let text = path.to_string_lossy();
-        assert!(text.contains("target/compat/compatibility-report.json"));
+        let suffix = Path::new("compat/compatibility-report.json");
+        if let Ok(target_dir) = std::env::var("CARGO_TARGET_DIR") {
+            assert_eq!(path.strip_prefix(target_dir).unwrap(), suffix);
+        } else {
+            assert!(path.ends_with(Path::new("target").join(suffix)));
+        }
     }
 }

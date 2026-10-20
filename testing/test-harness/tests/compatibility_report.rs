@@ -50,8 +50,8 @@ async fn compatibility_report() -> Result<()> {
     let path = default_report_path();
     write_json_report(&report, &path)?;
     assert!(
-        path_has_target_compat(&path),
-        "report should be written under target/compat, got {}",
+        path_has_compat_report(&path),
+        "report should use the compat/compatibility-report.json suffix, got {}",
         path.display()
     );
 
@@ -492,15 +492,6 @@ fn assert_behavior_shape(server: &ServerCompatibilityReport) {
     }
 }
 
-fn path_has_target_compat(path: &Path) -> bool {
-    let mut saw_target = false;
-    for component in path.components() {
-        let component = component.as_os_str();
-        if component == "target" {
-            saw_target = true;
-        } else if saw_target && component == "compat" {
-            return true;
-        }
-    }
-    false
+fn path_has_compat_report(path: &Path) -> bool {
+    path.ends_with(Path::new("compat").join("compatibility-report.json"))
 }

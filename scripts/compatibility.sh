@@ -10,7 +10,7 @@ Usage: scripts/compatibility.sh <command>
 
 Commands:
   embedded   Run the default embedded Tuwunel compatibility tier.
-  report     Generate the embedded compatibility report under target/compat/.
+  report     Generate the embedded compatibility report (CARGO_TARGET_DIR/compat, or target/compat).
   docker     Run the Docker-inclusive compatibility report tier.
   shadow     Run optional Shadow compatibility scenarios.
   shadow-multi

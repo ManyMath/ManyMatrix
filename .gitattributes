@@ -1,0 +1,5 @@
+# Preserve reviewed Cargokit export/recipe bytes on Windows checkouts.
+/flutter_plugin/cargokit/** -text
+/tool/cargokit/** -text
+/tool/cargokit_sync.py -text
+/tool/tests/test_cargokit_sync.py -text

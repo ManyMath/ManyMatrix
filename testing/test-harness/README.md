@@ -18,11 +18,14 @@ scripts/testing-cargo.sh test --locked -p test-harness compatibility_report --no
 scripts/compatibility.sh report
 ```
 
-The report is retained at:
+When `CARGO_TARGET_DIR` is unset, the report is retained at:
 
 ```text
 target/compat/compatibility-report.json
 ```
+
+With an absolute `CARGO_TARGET_DIR`, reports instead use
+`$CARGO_TARGET_DIR/compat/compatibility-report.json`.
 
 Docker and Shadow are opt-in. They are not part of the default test command:
 
@@ -44,7 +47,7 @@ Generate the embedded Tuwunel compatibility baseline:
 scripts/testing-cargo.sh test --locked -p test-harness compatibility_report --no-default-features --features embedded-tests
 ```
 
-The report is written to:
+When `CARGO_TARGET_DIR` is unset, the report is written to:
 
 ```text
 target/compat/compatibility-report.json

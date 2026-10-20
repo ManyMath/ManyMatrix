@@ -1,13 +1,13 @@
 name: Docker Compatibility Tier
 
-# Runs the Docker-inclusive compatibility report (Synapse, Tuwunel,
-# Continuwuity, and Dendrite containers) on the manytier-ci act_runner, which
-# has a Docker daemon available. Complements hosted-e2e.yml, which covers the
-# permanently hosted homeservers and the web/extension E2E harness.
+# Optional qualification only. Requires a disposable, purpose-provisioned runner;
+# never route installer/cache steps to the persistent maintenance runner.
+# See docs/ci-runtime-tiers.md before an explicitly authorized manual dispatch.
 on:
-  push:
-    branches: [main, dev]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
@@ -15,8 +15,17 @@ env:
 jobs:
   docker-tier:
     name: Docker compatibility report (Synapse, Tuwunel, Continuwuity, Dendrite)
-    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'workflow_dispatch' && github.server_url == 'https://git.manymath.com' }}
+    runs-on: manymath-matrix-ephemeral-linux-x64
     steps:
+      - name: Require explicitly dispatched private qualification
+        working-directory: ${{ runner.temp }}
+        env:
+          PRIMARY_SERVER: ${{ github.server_url }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          test "$PRIMARY_SERVER" = https://git.manymath.com
+          test "$EVENT_NAME" = workflow_dispatch
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@master
         with:

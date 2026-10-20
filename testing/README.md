@@ -34,9 +34,11 @@ sync, messaging and FFI behavior before its compatibility claims can change.
 `Cargo.lock` here belongs to test infrastructure; `../Cargo.lock` belongs to the
 SDK. Commit both when a shared SDK dependency update changes both resolutions.
 Build output is `testing/target/`, including `debug/web_e2e_actor` and
-`shadow/shadow-client`. Compatibility reports deliberately retain the existing
-repository-level `target/compat/` path. Set `ACTOR_BIN` when using a custom target
-directory for browser E2E. Shadow's own build helpers use their standard target
+`shadow/shadow-client` unless `CARGO_TARGET_DIR` overrides the build directory.
+Compatibility reports use `$CARGO_TARGET_DIR/compat/` when that variable is set;
+otherwise they retain the repository-level `target/compat/` path. Use an absolute
+custom target path for consistent resolution across working directories. Set
+`ACTOR_BIN` when using a custom target directory for browser E2E. Shadow's own build helpers use their standard target
 paths and require the system Shadow tool; Docker and hosted tests are opt-in.
 
 Private CI runs SDK checks/package consumption separately from embedded server
