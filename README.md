@@ -90,21 +90,34 @@ See [flutter_plugin/README.md](flutter_plugin/README.md) for how to use the `man
 
 ### Tools
 
-- **Melos**: For managing multi-package workflows.
-- **Flutter Pub Workspace**: For dependency management with a single root lockfile.
+This repository is a standard Dart pub workspace with a shared root lockfile.
+Run the raw commands below from the repository root. The `monorepo` CLI is an
+optional globally installed helper; neither pub resolution nor CI requires it.
 
 ### Workflows
 
-| Command | Description | Tool |
-|---------|-------------|------|
-| `flutter pub get` | Bootstrap workspace and fetch dependencies | Pub |
-| `dart run melos run analyze` | Run flutter analyze in all packages | Melos |
-| `dart run melos run test` | Run flutter test in all packages | Melos |
-| `dart run melos run test:integration` | Run Linux desktop integration smoke for the canonical example app | Melos |
-| `dart run melos run build:web` | Build the canonical example app for web | Melos |
-| `dart run melos run build:extension` | Build the Chrome extension package from the canonical example app | Melos |
-| `dart run melos run codegen` | Run build_runner in all packages | Melos |
-| `dart run melos run clean` | Run flutter clean in all packages | Melos |
+```sh
+timeout 300 flutter pub get
+(cd . && dart analyze flutter_plugin)
+(cd . && dart format --output none --set-exit-if-changed flutter_plugin/lib flutter_plugin/test)
+(cd . && dart format --output none --set-exit-if-changed flutter_plugin/example/integration_test flutter_plugin/example/lib flutter_plugin/example/test flutter_plugin/example/test_driver flutter_plugin/example/tool)
+(cd flutter_plugin && flutter test)
+(cd flutter_plugin/example && flutter test)
+```
+
+| Command | Description |
+| --- | --- |
+| `(cd flutter_plugin/example && xvfb-run -a flutter test -d linux integration_test)` | Linux integration smoke |
+| `(cd flutter_plugin/example && flutter build web --csp --no-web-resources-cdn --no-wasm-dry-run --release)` | Web example |
+| `(cd flutter_plugin/example && dart run tool/build_extension.dart)` | Chrome extension |
+| `(cd flutter_plugin && dart run build_runner build --delete-conflicting-outputs) && (cd flutter_plugin/example && dart run build_runner build --delete-conflicting-outputs)` | Code generation |
+| `(cd flutter_plugin && flutter clean) && (cd flutter_plugin/example && flutter clean)` | Clean members |
+
+Optional equivalents include `monorepo test`, `monorepo run build:web`,
+`monorepo exec -- dart run build_runner build --delete-conflicting-outputs`,
+and `monorepo exec -- flutter clean`. `monorepo plan test --lines` prints the
+raw package commands. Named scripts store raw commands and are usable without
+the helper.
 
 The canonical example under `flutter_plugin/example/` now owns the web scaffold,
 Chrome extension packaging assets, and Linux desktop integration smoke surface.
@@ -124,5 +137,5 @@ This project tracks generated artifacts (like FFI bindings and JSON serializatio
 If you modify Rust FFI signatures or models, you **must** update the generated code:
 
 1.  Build Rust to update headers: `cargo build -p manymatrix-ffi`
-2.  Run Flutter codegen: `dart run melos run codegen` (or `dart run build_runner build` in `flutter_plugin`)
+2.  Run `dart run build_runner build --delete-conflicting-outputs` in `flutter_plugin` and `flutter_plugin/example`.
 3.  Commit both source and generated changes.

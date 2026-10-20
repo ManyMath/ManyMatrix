@@ -4,40 +4,31 @@ publish_to: none
 environment:
   sdk: ^3.6.0
 
-dev_dependencies:
-  melos: ^7.5.0
 
 workspace:
   - flutter_plugin
   - flutter_plugin/example
 
-melos:
-  repository: https://github.com/sneurlax/manymatrix
-  packages:
-    - flutter_plugin
-    - flutter_plugin/example
-  command:
-    bootstrap:
-      usePubspecOverrides: true
+monorepo:
   scripts:
-    analyze:
-      run: melos exec -c 1 -- flutter analyze
-      description: Run flutter analyze in all packages.
-    test:
-      run: melos exec -c 1 -- flutter test
-      description: Run flutter test in all packages.
     test:integration:
-      run: melos exec -c 1 --scope manymatrix_example -- xvfb-run -a flutter test -d linux integration_test
-      description: Run Flutter integration tests for the canonical example app.
+      description: "Run Flutter integration tests for the canonical example app."
+      run: "cd flutter_plugin/example && xvfb-run -a flutter test -d linux integration_test"
     build:web:
-      run: melos exec -c 1 --scope manymatrix_example -- flutter build web --csp --no-web-resources-cdn --no-wasm-dry-run --release
-      description: Build the canonical example app for web.
+      description: "Build the canonical example app for web."
+      run: "cd flutter_plugin/example && flutter build web --csp --no-web-resources-cdn --no-wasm-dry-run --release"
     build:extension:
-      run: melos exec -c 1 --scope manymatrix_example -- dart run tool/build_extension.dart
-      description: Build the Chrome extension package from the canonical example app.
+      description: "Build the Chrome extension package from the canonical example app."
+      run: "cd flutter_plugin/example && dart run tool/build_extension.dart"
     codegen:
-      run: melos exec -c 1 -- dart run build_runner build --delete-conflicting-outputs
-      description: Run build_runner in all packages.
+      description: "Run build_runner in all packages."
+      run: |
+        for package in flutter_plugin flutter_plugin/example; do
+          (cd "$package" && dart run build_runner build --delete-conflicting-outputs) || exit
+        done
     clean:
-      run: melos exec -c 1 -- flutter clean
-      description: Run flutter clean in all packages.
+      description: "Run flutter clean in all packages."
+      run: |
+        for package in flutter_plugin flutter_plugin/example; do
+          (cd "$package" && flutter clean) || exit
+        done
