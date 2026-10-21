@@ -132,6 +132,12 @@ jobs:
         run: |
           flutter analyze
           flutter test
+      - name: Check all workspace-owned Dart formatting
+        working-directory: ManyMatrix
+        run: dart format --output none --set-exit-if-changed flutter_plugin/lib flutter_plugin/test flutter_plugin/example/integration_test flutter_plugin/example/lib flutter_plugin/example/test flutter_plugin/example/test_driver flutter_plugin/example/tool
+      - name: Test the Flutter example
+        working-directory: ManyMatrix/flutter_plugin/example
+        run: flutter test
       - name: Analyze and test ManyMatrix app
         working-directory: ManyMatrix/apps/ManyMatrix
         run: |

@@ -97,10 +97,10 @@ optional globally installed helper; neither pub resolution nor CI requires it.
 ### Workflows
 
 ```sh
-timeout 300 flutter pub get
-(cd . && dart analyze flutter_plugin)
-(cd . && dart format --output none --set-exit-if-changed flutter_plugin/lib flutter_plugin/test)
-(cd . && dart format --output none --set-exit-if-changed flutter_plugin/example/integration_test flutter_plugin/example/lib flutter_plugin/example/test flutter_plugin/example/test_driver flutter_plugin/example/tool)
+flutter pub get
+dart analyze flutter_plugin
+dart format flutter_plugin/lib flutter_plugin/test flutter_plugin/example/integration_test flutter_plugin/example/lib flutter_plugin/example/test flutter_plugin/example/test_driver flutter_plugin/example/tool
+dart format --output none --set-exit-if-changed flutter_plugin/lib flutter_plugin/test flutter_plugin/example/integration_test flutter_plugin/example/lib flutter_plugin/example/test flutter_plugin/example/test_driver flutter_plugin/example/tool
 (cd flutter_plugin && flutter test)
 (cd flutter_plugin/example && flutter test)
 ```
@@ -113,7 +113,8 @@ timeout 300 flutter pub get
 | `(cd flutter_plugin && dart run build_runner build --delete-conflicting-outputs) && (cd flutter_plugin/example && dart run build_runner build --delete-conflicting-outputs)` | Code generation |
 | `(cd flutter_plugin && flutter clean) && (cd flutter_plugin/example && flutter clean)` | Clean members |
 
-Optional equivalents include `monorepo test`, `monorepo run build:web`,
+Optional equivalents include `monorepo format`, `monorepo format --check`,
+`monorepo test`, `monorepo run build:web`,
 `monorepo exec -- dart run build_runner build --delete-conflicting-outputs`,
 and `monorepo exec -- flutter clean`. `monorepo plan test --lines` prints the
 raw package commands. Named scripts store raw commands and are usable without
