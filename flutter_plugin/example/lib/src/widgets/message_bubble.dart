@@ -22,9 +22,8 @@ class MessageBubble extends StatelessWidget {
     final bgColor = isMe
         ? colorScheme.primaryContainer
         : colorScheme.surfaceContainerHighest;
-    final textColor = isMe
-        ? colorScheme.onPrimaryContainer
-        : colorScheme.onSurface;
+    final textColor =
+        isMe ? colorScheme.onPrimaryContainer : colorScheme.onSurface;
 
     final time = DateTime.fromMillisecondsSinceEpoch(message.timestamp);
     final timeStr =
@@ -44,12 +43,10 @@ class MessageBubble extends StatelessWidget {
             borderRadius: BorderRadius.only(
               topLeft: const Radius.circular(16),
               topRight: const Radius.circular(16),
-              bottomLeft: isMe
-                  ? const Radius.circular(16)
-                  : const Radius.circular(4),
-              bottomRight: isMe
-                  ? const Radius.circular(4)
-                  : const Radius.circular(16),
+              bottomLeft:
+                  isMe ? const Radius.circular(16) : const Radius.circular(4),
+              bottomRight:
+                  isMe ? const Radius.circular(4) : const Radius.circular(16),
             ),
           ),
           child: Column(

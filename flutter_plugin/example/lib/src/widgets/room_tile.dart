@@ -19,15 +19,15 @@ class RoomTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final initial = room.displayName.isNotEmpty
-        ? room.displayName[0].toUpperCase()
-        : '?';
+    final initial =
+        room.displayName.isNotEmpty ? room.displayName[0].toUpperCase() : '?';
 
     return ListTile(
       leading: CircleAvatar(
         backgroundColor: colorScheme.primaryContainer,
         child: room.displayName.isNotEmpty
-            ? Text(initial, style: TextStyle(color: colorScheme.onPrimaryContainer))
+            ? Text(initial,
+                style: TextStyle(color: colorScheme.onPrimaryContainer))
             : Icon(Icons.chat, color: colorScheme.onPrimaryContainer),
       ),
       title: Text(
@@ -48,9 +48,7 @@ class RoomTile extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: Text(
-                room.unreadCount > 99
-                    ? '99+'
-                    : room.unreadCount.toString(),
+                room.unreadCount > 99 ? '99+' : room.unreadCount.toString(),
                 style: TextStyle(
                   color: colorScheme.onPrimary,
                   fontSize: 12,
