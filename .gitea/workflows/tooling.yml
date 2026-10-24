@@ -1,7 +1,7 @@
 name: Private included-tooling verification
 on:
   push:
-    branches: [main, 'maintenance/**']
+    branches: [main, 'maintenance/**', 'integrate/**']
   pull_request:
   workflow_dispatch:
 permissions:
