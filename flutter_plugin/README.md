@@ -6,6 +6,16 @@ ManyMatrix Flutter plugin powered by Rust core via FFI.
 
 This is the core Flutter plugin package for ManyMatrix. It provides the Dart FFI bridge to the Rust implementation of the Matrix client.
 
+## Not published
+
+This package is internal and is not the pub.dev package. `pubspec.yaml` sets
+`publish_to: none`. The ManyMatrix app (`apps/ManyMatrix`) depends on it by path
+(`../../flutter_plugin`) as its Dart FFI layer, and the Android, iOS, macOS and
+Linux builds of the app include `flutter_plugin/cargokit` directly. It is also a
+member of the root Dart workspace, and it still carries UI dependencies
+(Riverpod, go_router) that a published FFI package would not have. The Rust
+crates are published separately from `crates/`.
+
 ## Supported Platforms
 
 - **Android**: via FFI (Rust shared library)
