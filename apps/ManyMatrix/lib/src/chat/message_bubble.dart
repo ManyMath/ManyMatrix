@@ -49,12 +49,9 @@ class MessageBubble extends HookConsumerWidget {
   final VoidCallback? onDownloadAttachment;
 
   static String formatTimestamp(int millisecondsSinceEpoch) {
-    final time = DateTime.fromMillisecondsSinceEpoch(
-      millisecondsSinceEpoch,
-    ).toLocal();
-    final hh = time.hour.toString().padLeft(2, '0');
-    final mm = time.minute.toString().padLeft(2, '0');
-    return '$hh:$mm';
+    return formatClockTime(
+      DateTime.fromMillisecondsSinceEpoch(millisecondsSinceEpoch).toLocal(),
+    );
   }
 
   @override

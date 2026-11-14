@@ -398,6 +398,99 @@ async fn sync_populates_room_list(kind: ServerKind) -> Result<()> {
 
 test_harness::e2e_test!(sync_populates_room_list);
 
+fn preview_of(rooms: &[manymatrix_core::RoomSummary], room_id: &str) -> Option<(String, String)> {
+    rooms
+        .iter()
+        .find(|room| room.room_id == room_id)
+        .and_then(|room| room.last_message.as_ref())
+        .map(|last| (last.sender.clone(), last.body.clone()))
+}
+
+/// Room previews come from history the client did not send: the first sync
+/// after a fresh sign-in, a restored session whose sync carries no history,
+/// and messages that arrive live from someone else.
+async fn room_previews_cover_history_and_other_senders(kind: ServerKind) -> Result<()> {
+    let server = TestHomeserver::start(kind).await?;
+    let run_result: Result<()> = async {
+        let alice_reg = server.register_user("alice_preview", "password1").await?;
+        let bob_reg = server.register_user("bob_preview", "password2").await?;
+
+        // Bob sets up a room with Alice and talks in it before Alice signs in.
+        let bob_store = tempfile::tempdir()?;
+        let bob = ManyMatrixClient::new(server.base_url(), bob_store.path()).await?;
+        bob.login(&bob_reg.localpart, "password2").await?;
+        let room_id = bob
+            .create_room(CreateRoomOptions {
+                name: Some("Preview room".into()),
+                invite: vec![alice_reg.user_id.clone()],
+                ..Default::default()
+            })
+            .await?;
+        bob.sync_once().await?;
+        bob.send_text(&room_id, "sent before alice signed in")
+            .await?;
+
+        // Fresh sign-in: the first sync carries the room's recent history.
+        let alice_store = tempfile::tempdir()?;
+        let session_file = alice_store.path().join("session.json");
+        {
+            let alice = ManyMatrixClient::new(server.base_url(), alice_store.path()).await?;
+            let session = alice.login(&alice_reg.localpart, "password1").await?;
+            session.save(&session_file)?;
+            alice.sync_once().await?;
+            alice.join_room(&room_id).await?;
+            alice.sync_once().await?;
+            assert_eq!(
+                preview_of(&alice.joined_rooms().await, &room_id),
+                Some((
+                    bob_reg.user_id.clone(),
+                    "sent before alice signed in".to_owned()
+                ))
+            );
+        }
+
+        // Restart: the restored session's sync starts from the stored token
+        // and carries no history, so the preview comes from a history read.
+        let alice = ManyMatrixClient::new(server.base_url(), alice_store.path()).await?;
+        alice.restore(&StoredSession::load(&session_file)?).await?;
+        alice.sync_once().await?;
+        assert_eq!(
+            preview_of(&alice.joined_rooms().await, &room_id),
+            Some((
+                bob_reg.user_id.clone(),
+                "sent before alice signed in".to_owned()
+            ))
+        );
+
+        // A message from someone else arriving live replaces the preview.
+        bob.sync_once().await?;
+        bob.send_text(&room_id, "sent while alice is online")
+            .await?;
+        let mut preview = None;
+        for _ in 0..10 {
+            alice.sync_once_with_timeout(Duration::from_secs(2)).await?;
+            preview = preview_of(&alice.joined_rooms().await, &room_id);
+            if preview.as_ref().map(|(_, body)| body.as_str()) == Some("sent while alice is online")
+            {
+                break;
+            }
+        }
+        assert_eq!(
+            preview,
+            Some((
+                bob_reg.user_id.clone(),
+                "sent while alice is online".to_owned()
+            ))
+        );
+
+        Ok(())
+    }
+    .await;
+    server.finish(run_result).await
+}
+
+test_harness::e2e_test!(room_previews_cover_history_and_other_senders);
+
 /// Verify that server_name_or_homeserver_url handles URL input correctly.
 /// Full .well-known resolution requires a domain name setup, but we verify
 /// the SDK accepts both URL and server-name-style input.

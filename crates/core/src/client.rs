@@ -46,9 +46,9 @@ use matrix_sdk::ruma::events::room::power_levels::RoomPowerLevelsEventContent;
 use matrix_sdk::ruma::events::room::redaction::SyncRoomRedactionEvent;
 use matrix_sdk::ruma::events::room::{ImageInfo, MediaSource};
 use matrix_sdk::ruma::events::{
-    AnyMessageLikeEvent, AnyMessageLikeEventContent, AnySyncMessageLikeEvent, AnyTimelineEvent,
-    MessageLikeEvent, MessageLikeEventContent, OriginalSyncMessageLikeEvent, StateEventType,
-    SyncEphemeralRoomEvent, TimelineEventType,
+    AnyMessageLikeEvent, AnyMessageLikeEventContent, AnySyncMessageLikeEvent, AnySyncTimelineEvent,
+    AnyTimelineEvent, MessageLikeEvent, MessageLikeEventContent, OriginalSyncMessageLikeEvent,
+    StateEventType, SyncEphemeralRoomEvent, TimelineEventType,
 };
 use matrix_sdk::ruma::serde::Raw;
 use matrix_sdk::ruma::{
@@ -71,6 +71,8 @@ const BACKGROUND_SYNC_CANCEL_POLL_INTERVAL: Duration = Duration::from_millis(50)
 const SYNC_ONCE_DEADLINE_GRACE: Duration = Duration::from_secs(5);
 const MAX_MEDIA_DOWNLOAD_BYTES: usize = 25 * 1024 * 1024;
 const THREAD_INDEX_CONCURRENCY: usize = 8;
+const ROOM_PREVIEW_HISTORY_CONCURRENCY: usize = 8;
+const ROOM_PREVIEW_HISTORY_LIMIT: u32 = 20;
 
 #[cfg(not(target_family = "wasm"))]
 #[derive(Clone, Debug, Default)]
@@ -403,25 +405,161 @@ fn current_timestamp_millis() -> u64 {
     }
 }
 
+/// The preview for a message this client just sent, until sync delivers it.
+/// Edits and thread replies are not previews, as with synced events.
 fn outbound_last_message_candidate(
     event_id: String,
     sender: String,
     content: &RoomMessageEventContent,
     timestamp: u64,
 ) -> Option<LastMessageCandidate> {
-    let event = serde_json::json!({
+    preview_candidate_from_event(&serde_json::json!({
         "type": "m.room.message",
+        "event_id": event_id,
+        "sender": sender,
+        "origin_server_ts": timestamp,
         "content": serde_json::to_value(content).ok()?,
-    });
-    let displayed = room_message_content_for_display(&event)?;
+    }))
+}
+
+/// The newest main-timeline message of each joined room, for the room list.
+///
+/// matrix-sdk only keeps a room's latest event under sliding sync, and this
+/// client uses classic sync. The cache is filled from sync (a fresh login's
+/// first sync carries each room's recent timeline, later rounds the new
+/// events) and, for a room it has nothing for yet, from one short history read
+/// (after a reload the sync resumes from the stored token and carries no
+/// history).
+#[derive(Debug, Default)]
+struct RoomPreviewCache {
+    latest: HashMap<String, LastMessageCandidate>,
+    /// Rooms whose history has been read, or is being read, for a preview.
+    history_read: HashSet<String>,
+}
+
+impl RoomPreviewCache {
+    fn observe(&mut self, room_id: &str, event: &serde_json::Value) {
+        if event["type"].as_str() == Some("m.room.redaction") {
+            let target = event["redacts"]
+                .as_str()
+                .or_else(|| event["content"]["redacts"].as_str());
+            if let Some(entry) = self.latest.get_mut(room_id) {
+                if target.is_some() && entry.event_id.as_deref() == target {
+                    entry.message.body = "Message deleted".to_owned();
+                }
+            }
+            return;
+        }
+        if let Some((target, edit)) = preview_edit_from_event(event) {
+            if let Some(entry) = self.latest.get_mut(room_id) {
+                if entry.event_id.as_deref() == Some(target.as_str())
+                    && entry.message.sender == edit.sender
+                {
+                    entry.message.body = edit.body;
+                }
+            }
+            return;
+        }
+        if let Some(candidate) = preview_candidate_from_event(event) {
+            self.offer(room_id, candidate);
+        }
+    }
+
+    /// Sync delivers a room's events in timeline order, so the last one
+    /// observed is the newest even when its sender's clock says otherwise.
+    fn offer(&mut self, room_id: &str, candidate: LastMessageCandidate) {
+        self.latest.insert(room_id.to_owned(), candidate);
+    }
+
+    /// A history read only fills a room that sync has said nothing about:
+    /// anything sync delivered while the read was in flight is newer.
+    fn offer_from_history(&mut self, room_id: &str, candidate: LastMessageCandidate) {
+        self.latest.entry(room_id.to_owned()).or_insert(candidate);
+    }
+
+    fn forget(&mut self, room_id: &str) {
+        self.latest.remove(room_id);
+        self.history_read.remove(room_id);
+    }
+}
+
+/// The preview for a message shown in a room's main timeline. Edits, thread
+/// replies, reactions and state events are not previews.
+fn preview_candidate_from_event(event: &serde_json::Value) -> Option<LastMessageCandidate> {
+    let event_type = event["type"].as_str()?;
+    let redacted = event["unsigned"]["redacted_because"].is_object();
+    if event_type != "m.room.message" && !(redacted && event_type == "m.room.encrypted") {
+        return None;
+    }
+    let message = message_event_from_json(event, "")?;
+    if message.replaces_event_id.is_some() || message.thread_root.is_some() {
+        return None;
+    }
     Some(LastMessageCandidate {
-        event_id: Some(event_id),
+        event_id: Some(message.event_id),
         message: LastMessage {
-            sender,
-            body: displayed["body"].as_str()?.to_owned(),
-            timestamp,
+            sender: message.sender,
+            body: message.body,
+            timestamp: message.timestamp,
         },
     })
+}
+
+/// An edit's target event and its new text.
+fn preview_edit_from_event(event: &serde_json::Value) -> Option<(String, LastMessage)> {
+    if event["type"].as_str()? != "m.room.message" {
+        return None;
+    }
+    let message = message_event_from_json(event, "")?;
+    let target = message.replaces_event_id?;
+    Some((
+        target,
+        LastMessage {
+            sender: message.sender,
+            body: message.body,
+            timestamp: message.timestamp,
+        },
+    ))
+}
+
+/// The preview from a backward page of history (newest event first): the
+/// newest main-timeline message, with the newest edit of it from the same
+/// page applied.
+fn preview_from_backward_page(events: &[serde_json::Value]) -> Option<LastMessageCandidate> {
+    let mut cache = RoomPreviewCache::default();
+    let mut edits = Vec::new();
+    for event in events {
+        if preview_edit_from_event(event).is_some() {
+            edits.push(event);
+            continue;
+        }
+        if let Some(candidate) = preview_candidate_from_event(event) {
+            cache.offer("", candidate);
+            // Oldest first, so the newest edit is applied last.
+            for edit in edits.iter().rev() {
+                cache.observe("", edit);
+            }
+            return cache.latest.remove("");
+        }
+    }
+    None
+}
+
+/// Read the latest page of a room's history for its room-list preview.
+async fn room_preview_from_history(room: &Room) -> Result<Option<LastMessageCandidate>, Error> {
+    let mut options = MessagesOptions::backward();
+    options.limit = UInt::from(ROOM_PREVIEW_HISTORY_LIMIT);
+    options.filter.types = Some(vec![
+        "m.room.message".to_owned(),
+        "m.room.encrypted".to_owned(),
+    ]);
+    let response = room.messages(options).await?;
+    let events: Vec<serde_json::Value> = response
+        .chunk
+        .iter()
+        .filter_map(|event| event.raw().deserialize_as_unchecked().ok())
+        .collect();
+    Ok(preview_from_backward_page(&events))
 }
 
 fn merge_last_message_candidates(
@@ -471,6 +609,7 @@ pub struct ManyMatrixClient {
     /// attaching one per call logged every message once per restart.
     sync_logging_attached: Arc<AtomicBool>,
     optimistic_last_messages: Arc<StdMutex<HashMap<String, LastMessageCandidate>>>,
+    room_previews: Arc<StdMutex<RoomPreviewCache>>,
     thread_unread_cache: Arc<Mutex<ThreadUnreadCache>>,
 }
 
@@ -608,6 +747,10 @@ impl ManyMatrixClient {
             .lock()
             .expect("optimistic message mutex poisoned")
             .clear();
+        *self
+            .room_previews
+            .lock()
+            .expect("room preview mutex poisoned") = RoomPreviewCache::default();
         *self.thread_unread_cache.lock().await = ThreadUnreadCache::default();
 
         // 3. Stop advertising the revoked tokens. matrix-sdk keeps them in
@@ -647,6 +790,70 @@ impl ManyMatrixClient {
         info!("starting sync...");
         self.client.sync(SyncSettings::default()).await?;
         Ok(())
+    }
+
+    /// Keep each room's newest message for the room list as sync delivers
+    /// timeline events (decrypted ones included). Attached once, when the
+    /// client is built.
+    fn attach_room_preview_tracking(&self) {
+        let previews = self.room_previews.clone();
+        self.client
+            .add_event_handler(move |event: Raw<AnySyncTimelineEvent>, room: Room| {
+                let previews = previews.clone();
+                async move {
+                    let Ok(event) = event.deserialize_as_unchecked::<serde_json::Value>() else {
+                        return;
+                    };
+                    previews
+                        .lock()
+                        .expect("room preview mutex poisoned")
+                        .observe(room.room_id().as_str(), &event);
+                }
+            });
+    }
+
+    /// Read history for the rooms that have no preview yet, once per room.
+    /// A failed read is retried on the next call.
+    async fn read_missing_room_previews(&self, rooms: &[Room]) {
+        let missing: Vec<Room> = {
+            let mut previews = self
+                .room_previews
+                .lock()
+                .expect("room preview mutex poisoned");
+            rooms
+                .iter()
+                .filter(|room| {
+                    let room_id = room.room_id().as_str();
+                    !previews.latest.contains_key(room_id)
+                        && previews.history_read.insert(room_id.to_owned())
+                })
+                .cloned()
+                .collect()
+        };
+        if missing.is_empty() {
+            return;
+        }
+        let results = stream::iter(missing.into_iter().map(|room| async move {
+            let preview = room_preview_from_history(&room).await;
+            (room.room_id().to_string(), preview)
+        }))
+        .buffer_unordered(ROOM_PREVIEW_HISTORY_CONCURRENCY)
+        .collect::<Vec<_>>()
+        .await;
+        let mut previews = self
+            .room_previews
+            .lock()
+            .expect("room preview mutex poisoned");
+        for (room_id, preview) in results {
+            match preview {
+                Ok(Some(candidate)) => previews.offer_from_history(&room_id, candidate),
+                Ok(None) => {}
+                Err(error) => {
+                    tracing::debug!("could not read history of {room_id} for its preview: {error}");
+                    previews.history_read.remove(&room_id);
+                }
+            }
+        }
     }
 
     /// Log incoming room messages. Attached at most once per client.
@@ -1042,9 +1249,13 @@ impl ManyMatrixClient {
 
     /// List joined rooms.
     pub async fn joined_rooms(&self) -> Vec<RoomSummary> {
+        let rooms = self.client.joined_rooms();
+        self.read_missing_room_previews(&rooms).await;
         let optimistic_last_messages = self.optimistic_last_messages.clone();
-        join_all(self.client.joined_rooms().into_iter().map(|room| {
+        let room_previews = self.room_previews.clone();
+        join_all(rooms.into_iter().map(|room| {
             let optimistic_last_messages = optimistic_last_messages.clone();
+            let room_previews = room_previews.clone();
             async move {
                 let room_id = room.room_id().to_string();
                 let display_name = room
@@ -1056,17 +1267,12 @@ impl ManyMatrixClient {
                 let avatar_url = room.avatar_url().map(|u| u.to_string());
                 let unread = room.unread_notification_counts();
 
-                // Classic/sliding sync maintains this locally and filters out
-                // reactions/state events. Do not issue one /messages request per
-                // room on every UI refresh.
-                let synced_last_message = room.latest_event().and_then(|latest| {
-                    let event: serde_json::Value =
-                        latest.event().kind.raw().deserialize_as_unchecked().ok()?;
-                    Some(LastMessageCandidate {
-                        event_id: event["event_id"].as_str().map(ToOwned::to_owned),
-                        message: last_message_from_event(&event)?,
-                    })
-                });
+                let synced_last_message = room_previews
+                    .lock()
+                    .expect("room preview mutex poisoned")
+                    .latest
+                    .get(&room_id)
+                    .cloned();
                 let mut optimistic = optimistic_last_messages
                     .lock()
                     .expect("optimistic message mutex poisoned");
@@ -1402,6 +1608,10 @@ impl ManyMatrixClient {
             .lock()
             .expect("optimistic message mutex poisoned")
             .remove(room_id.as_str());
+        self.room_previews
+            .lock()
+            .expect("room preview mutex poisoned")
+            .forget(room_id.as_str());
         Ok(())
     }
 
@@ -2273,7 +2483,7 @@ impl ManyMatrixClient {
                 }),
             )?;
         }
-        Ok(Self {
+        let this = Self {
             client,
             homeserver,
             sync_token: Arc::new(Mutex::new(None)),
@@ -2283,9 +2493,12 @@ impl ManyMatrixClient {
             session_revoked: Arc::new(AtomicBool::new(false)),
             sync_logging_attached: Arc::new(AtomicBool::new(false)),
             optimistic_last_messages: Arc::new(StdMutex::new(HashMap::new())),
+            room_previews: Arc::new(StdMutex::new(RoomPreviewCache::default())),
             thread_unread_cache: Arc::new(Mutex::new(ThreadUnreadCache::default())),
             store_path: store_path.to_owned(),
-        })
+        };
+        this.attach_room_preview_tracking();
+        Ok(this)
     }
 }
 
@@ -2992,24 +3205,6 @@ fn chronological_messages_from_backward(mut messages: Vec<MessageEvent>) -> Vec<
     messages
 }
 
-fn last_message_from_event(event: &serde_json::Value) -> Option<LastMessage> {
-    if event["type"].as_str()? == "m.room.message"
-        && event["unsigned"]["redacted_because"].is_object()
-    {
-        return Some(LastMessage {
-            sender: event["sender"].as_str()?.to_owned(),
-            body: "Message deleted".to_owned(),
-            timestamp: event["origin_server_ts"].as_u64().unwrap_or(0),
-        });
-    }
-    let content = room_message_content_for_display(event)?;
-    Some(LastMessage {
-        sender: event["sender"].as_str()?.to_owned(),
-        body: content["body"].as_str()?.to_owned(),
-        timestamp: event["origin_server_ts"].as_u64().unwrap_or(0),
-    })
-}
-
 fn power_level_field(raw: &serde_json::Value, field: &str, default: i64) -> i64 {
     raw.get(field)
         .and_then(serde_json::Value::as_i64)
@@ -3241,6 +3436,34 @@ mod tests {
     }
 
     #[test]
+    fn sent_edits_and_thread_replies_do_not_replace_the_preview() {
+        let root = <&EventId>::try_from("$root:example.org").unwrap();
+        let sender = <&UserId>::try_from("@alice:example.org").unwrap();
+        let thread_reply = thread_reply_content("In the thread", root, root, sender);
+        assert!(outbound_last_message_candidate(
+            "$reply".to_owned(),
+            sender.to_string(),
+            &thread_reply,
+            300,
+        )
+        .is_none());
+
+        let edit = RoomMessageEventContent::text_plain("* fixed").make_replacement(
+            matrix_sdk::ruma::events::room::message::ReplacementMetadata::new(
+                root.to_owned(),
+                None,
+            ),
+        );
+        assert!(outbound_last_message_candidate(
+            "$edit".to_owned(),
+            sender.to_string(),
+            &edit,
+            300,
+        )
+        .is_none());
+    }
+
+    #[test]
     fn plaintext_raw_message_request_preserves_custom_event_shape() {
         let room_id = <&RoomId>::try_from("!custom-send:example.org")
             .unwrap()
@@ -3463,18 +3686,171 @@ mod tests {
             room_message_content_for_display(&text_message).unwrap()["body"],
             "hello"
         );
+        let with_id = |mut event: serde_json::Value, event_id: &str| {
+            event["event_id"] = serde_json::json!(event_id);
+            event
+        };
         assert_eq!(
-            last_message_from_event(&text_message).unwrap().body,
+            preview_candidate_from_event(&with_id(text_message, "$message"))
+                .unwrap()
+                .message
+                .body,
             "hello"
         );
-        assert!(last_message_from_event(&reaction).is_none());
-        assert!(last_message_from_event(&redaction).is_none());
-        let deleted = last_message_from_event(&redacted_message).unwrap();
-        assert_eq!(deleted.body, "Message deleted");
-        assert_eq!(deleted.timestamp, 44);
+        assert!(preview_candidate_from_event(&with_id(state_event, "$state")).is_none());
+        assert!(preview_candidate_from_event(&with_id(reaction, "$reaction")).is_none());
+        assert!(preview_candidate_from_event(&with_id(redaction, "$redaction")).is_none());
+        let deleted = preview_candidate_from_event(&with_id(redacted_message, "$message")).unwrap();
+        assert_eq!(deleted.message.body, "Message deleted");
+        assert_eq!(deleted.message.timestamp, 44);
+        let replacement = with_id(replacement, "$edit");
+        assert!(preview_candidate_from_event(&replacement).is_none());
+        let (target, edit) = preview_edit_from_event(&replacement).unwrap();
+        assert_eq!(target, "$message");
+        assert_eq!(edit.body, "edited preview");
+    }
+
+    fn timeline_message(event_id: &str, sender: &str, ts: u64, body: &str) -> serde_json::Value {
+        serde_json::json!({
+            "type": "m.room.message",
+            "event_id": event_id,
+            "sender": sender,
+            "origin_server_ts": ts,
+            "content": {"msgtype": "m.text", "body": body}
+        })
+    }
+
+    fn timeline_edit(
+        event_id: &str,
+        sender: &str,
+        ts: u64,
+        target: &str,
+        body: &str,
+    ) -> serde_json::Value {
+        serde_json::json!({
+            "type": "m.room.message",
+            "event_id": event_id,
+            "sender": sender,
+            "origin_server_ts": ts,
+            "content": {
+                "msgtype": "m.text",
+                "body": format!("* {body}"),
+                "m.relates_to": {"rel_type": "m.replace", "event_id": target},
+                "m.new_content": {"msgtype": "m.text", "body": body}
+            }
+        })
+    }
+
+    #[test]
+    fn room_previews_follow_synced_messages_from_anyone() {
+        let mut cache = RoomPreviewCache::default();
+        let room = "!room:example.org";
+        cache.observe(
+            room,
+            &timeline_message("$a", "@lin:example.org", 10, "first"),
+        );
+        // Timeline order decides, not the sender's clock.
+        cache.observe(
+            room,
+            &timeline_message("$skewed", "@sam:example.org", 5, "skewed"),
+        );
+        assert_eq!(cache.latest[room].message.body, "skewed");
+        cache.observe(
+            room,
+            &timeline_message("$b", "@sam:example.org", 20, "second"),
+        );
+        // A history read that finishes later does not replace what sync delivered.
+        cache.offer_from_history(
+            room,
+            preview_candidate_from_event(&timeline_message("$a", "@lin:example.org", 10, "first"))
+                .unwrap(),
+        );
+        let latest = &cache.latest[room];
+        assert_eq!(latest.event_id.as_deref(), Some("$b"));
+        assert_eq!(latest.message.body, "second");
+        assert_eq!(latest.message.sender, "@sam:example.org");
+        assert_eq!(latest.message.timestamp, 20);
+
+        // Thread replies, reactions and state stay out of the main preview.
+        let mut thread_reply = timeline_message("$t", "@lin:example.org", 30, "in a thread");
+        thread_reply["content"]["m.relates_to"] =
+            serde_json::json!({"rel_type": "m.thread", "event_id": "$a"});
+        cache.observe(room, &thread_reply);
+        cache.observe(
+            room,
+            &serde_json::json!({
+                "type": "m.reaction", "event_id": "$r", "sender": "@lin:example.org",
+                "origin_server_ts": 31,
+                "content": {"m.relates_to": {"rel_type": "m.annotation", "event_id": "$b", "key": "ok"}}
+            }),
+        );
+        assert_eq!(cache.latest[room].message.body, "second");
+
+        // An edit by someone other than the sender is ignored; the sender's is shown.
+        cache.observe(
+            room,
+            &timeline_edit("$e1", "@lin:example.org", 40, "$b", "forged"),
+        );
+        assert_eq!(cache.latest[room].message.body, "second");
+        cache.observe(
+            room,
+            &timeline_edit("$e2", "@sam:example.org", 41, "$b", "second, fixed"),
+        );
+        assert_eq!(cache.latest[room].message.body, "second, fixed");
+        assert_eq!(cache.latest[room].message.timestamp, 20);
+
+        // Deleting the shown message says so; deleting another one changes nothing.
+        let redaction = |event_id: &str, target: &str| {
+            serde_json::json!({
+                "type": "m.room.redaction", "event_id": event_id, "sender": "@sam:example.org",
+                "origin_server_ts": 50, "redacts": target, "content": {"redacts": target}
+            })
+        };
+        cache.observe(room, &redaction("$x1", "$a"));
+        assert_eq!(cache.latest[room].message.body, "second, fixed");
+        cache.observe(room, &redaction("$x2", "$b"));
+        assert_eq!(cache.latest[room].message.body, "Message deleted");
+
+        cache.history_read.insert(room.to_owned());
+        cache.forget(room);
+        assert!(cache.latest.is_empty());
+        assert!(cache.history_read.is_empty());
+    }
+
+    #[test]
+    fn room_preview_from_history_uses_the_newest_main_timeline_message() {
+        let mut thread_reply = timeline_message("$t", "@lin:example.org", 50, "in a thread");
+        thread_reply["content"]["m.relates_to"] =
+            serde_json::json!({"rel_type": "m.thread", "event_id": "$a"});
+        // Newest first, as a backward /messages page returns them.
+        let page = [
+            timeline_edit("$e2", "@sam:example.org", 60, "$b", "second, final"),
+            thread_reply,
+            timeline_edit("$e1", "@sam:example.org", 40, "$b", "second, fixed"),
+            timeline_edit("$e0", "@lin:example.org", 35, "$a", "first, fixed"),
+            timeline_message("$b", "@sam:example.org", 20, "second"),
+            timeline_message("$a", "@lin:example.org", 10, "first"),
+        ];
+        let preview = preview_from_backward_page(&page).unwrap();
+        assert_eq!(preview.event_id.as_deref(), Some("$b"));
+        assert_eq!(preview.message.body, "second, final");
+        assert_eq!(preview.message.sender, "@sam:example.org");
+        assert_eq!(preview.message.timestamp, 20);
+
+        assert!(preview_from_backward_page(&[]).is_none());
+        let encrypted = serde_json::json!({
+            "type": "m.room.encrypted", "event_id": "$enc", "sender": "@sam:example.org",
+            "origin_server_ts": 70, "content": {"algorithm": "m.megolm.v1.aes-sha2"}
+        });
         assert_eq!(
-            last_message_from_event(&replacement).unwrap().body,
-            "edited preview"
+            preview_from_backward_page(&[
+                encrypted,
+                timeline_message("$a", "@lin:example.org", 10, "first")
+            ])
+            .unwrap()
+            .event_id
+            .as_deref(),
+            Some("$a")
         );
     }
 
@@ -3892,7 +4268,7 @@ impl ManyMatrixClient {
             )?;
         }
         info!("WASM client built for {}", homeserver);
-        Ok(Self {
+        let this = Self {
             client,
             homeserver,
             sync_token: Arc::new(Mutex::new(None)),
@@ -3902,8 +4278,11 @@ impl ManyMatrixClient {
             session_revoked: Arc::new(AtomicBool::new(false)),
             sync_logging_attached: Arc::new(AtomicBool::new(false)),
             optimistic_last_messages: Arc::new(StdMutex::new(HashMap::new())),
+            room_previews: Arc::new(StdMutex::new(RoomPreviewCache::default())),
             thread_unread_cache: Arc::new(Mutex::new(ThreadUnreadCache::default())),
             store_path: PathBuf::from(store_name),
-        })
+        };
+        this.attach_room_preview_tracking();
+        Ok(this)
     }
 }

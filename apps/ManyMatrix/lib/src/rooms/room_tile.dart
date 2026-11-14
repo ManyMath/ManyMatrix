@@ -116,13 +116,7 @@ String formatRoomListTimestamp(int milliseconds, {DateTime? now}) {
   final day = DateTime(time.year, time.month, time.day);
   final difference = today.difference(day).inDays;
 
-  if (difference == 0) {
-    final hour = time.hour == 0
-        ? 12
-        : (time.hour > 12 ? time.hour - 12 : time.hour);
-    final minute = time.minute.toString().padLeft(2, '0');
-    return '$hour:$minute ${time.hour >= 12 ? 'PM' : 'AM'}';
-  }
+  if (difference == 0) return formatClockTime(time);
   if (difference == 1) return 'Yesterday';
   if (difference > 1 && difference < 7) {
     const weekdays = <String>['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
