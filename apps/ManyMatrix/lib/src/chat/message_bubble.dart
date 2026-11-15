@@ -376,7 +376,7 @@ class MessageBubble extends HookConsumerWidget {
           maxWidth: 380,
           content: MAlert(
             variant: MAlertVariant.destructive,
-            message: '$error',
+            message: matrixErrorText(error),
           ),
           actions: <Widget>[
             MButton(
@@ -427,7 +427,7 @@ class MessageBubble extends HookConsumerWidget {
           maxWidth: 380,
           content: MAlert(
             variant: MAlertVariant.destructive,
-            message: '$error',
+            message: matrixErrorText(error),
           ),
           actions: <Widget>[
             MButton(

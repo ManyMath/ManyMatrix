@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:manyui/manyui.dart';
 
 import '../matrix/providers.dart';
+import '../matrix/matrix_display.dart';
 
 /// Opens the "invite user" dialog for [roomId]. Returns true if the invite
 /// was sent, false/null if cancelled.
@@ -35,6 +36,11 @@ class _InviteDialogBody extends HookConsumerWidget {
       if (inviting.value) return;
       final target = userId.value.trim();
       if (target.isEmpty) return;
+      if (!looksLikeMatrixId(target, sigils: '@')) {
+        error.value = 'Enter a full user ID, such as @kim:example.org.';
+        userIdFocus.requestFocus();
+        return;
+      }
       inviting.value = true;
       error.value = null;
       try {
@@ -46,7 +52,9 @@ class _InviteDialogBody extends HookConsumerWidget {
         }
         if (context.mounted) Navigator.of(context).pop(true);
       } on Object catch (err) {
-        if (context.mounted) error.value = 'Could not invite: $err';
+        if (context.mounted) {
+          error.value = 'Could not invite: ${matrixErrorText(err)}';
+        }
       } finally {
         if (context.mounted) inviting.value = false;
       }

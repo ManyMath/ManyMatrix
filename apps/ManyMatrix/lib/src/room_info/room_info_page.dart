@@ -5,6 +5,7 @@ import 'package:manyui/manyui.dart';
 import 'package:manymatrix/manymatrix.dart';
 
 import '../matrix/providers.dart';
+import '../matrix/matrix_display.dart';
 
 /// Room-info / member-list screen reachable from the chat header.
 ///
@@ -120,7 +121,7 @@ class RoomInfoPage extends HookConsumerWidget {
               child: Center(
                 child: MAlert(
                   variant: MAlertVariant.destructive,
-                  message: 'Could not load members: $error',
+                  message: 'Could not load members: ${matrixErrorText(error)}',
                   maxWidth: 420,
                 ),
               ),
@@ -192,7 +193,7 @@ class _RoomIdentitySection extends ConsumerWidget {
             const SizedBox(height: 12),
             MAlert(
               variant: MAlertVariant.destructive,
-              message: 'Could not load room aliases: $error',
+              message: 'Could not load room aliases: ${matrixErrorText(error)}',
             ),
           ],
         ),
@@ -330,7 +331,7 @@ class _EncryptionSectionState extends ConsumerState<_EncryptionSection> {
             const SizedBox(height: 12),
             MAlert(
               variant: MAlertVariant.destructive,
-              message: 'Could not check encryption: $error',
+              message: 'Could not check encryption: ${matrixErrorText(error)}',
             ),
           ],
         ),
@@ -384,7 +385,7 @@ class _EncryptionSectionState extends ConsumerState<_EncryptionSection> {
       context,
       title: 'Enable encryption?',
       message:
-          'Room encryption cannot be turned off later. New messages will be encrypted once the room state change reaches the server.',
+          'Room encryption cannot be turned off later. New messages will be encrypted once the change takes effect.',
       confirmLabel: 'Enable encryption',
     );
     if (!confirmed || !mounted) return;
@@ -541,7 +542,7 @@ class _MemberTile extends ConsumerWidget {
           maxWidth: 380,
           content: MAlert(
             variant: MAlertVariant.destructive,
-            message: '$error',
+            message: matrixErrorText(error),
           ),
           actions: <Widget>[
             MButton(

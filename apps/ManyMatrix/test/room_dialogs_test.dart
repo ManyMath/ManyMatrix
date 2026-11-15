@@ -8,6 +8,7 @@ import 'package:manymatrix/manymatrix.dart';
 import 'package:manyui/manyui.dart';
 import 'package:manymatrix_app/src/app.dart';
 import 'package:manymatrix_app/src/chat/chat_page.dart';
+import 'package:manymatrix_app/src/chat/invite_dialog.dart';
 import 'package:manymatrix_app/src/matrix/account.dart';
 import 'package:manymatrix_app/src/matrix/bridge_service.dart';
 import 'package:manymatrix_app/src/matrix/providers.dart';
@@ -496,6 +497,72 @@ void main() {
       await tester.pump();
 
       expect(find.textContaining('Could not join room'), findsOneWidget);
+    });
+
+    testWidgets('a bare room name asks for an ID or alias', (tester) async {
+      final service = FakeMatrixService();
+      await _pumpToRooms(tester, service);
+
+      await tester.tap(find.text('Join room').first);
+      await tester.pump();
+      await _enterField(tester, _fieldLabeled('Room ID or alias'), 'general');
+      await tester.tap(find.widgetWithText(MButton, 'Join'));
+      await tester.pump();
+
+      expect(service.lastJoinedTarget, isNull);
+      expect(
+        find.text('Enter a room ID or alias, such as #room:example.org.'),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('invite dialog', () {
+    Future<void> openInvite(WidgetTester tester, FakeMatrixService service) {
+      return tester.pumpWidget(
+        ProviderScope(
+          overrides: [matrixServiceProvider.overrideWithValue(service)],
+          child: MWidgetsApp(
+            debugShowCheckedModeBanner: false,
+            home: Consumer(
+              builder: (context, ref, _) => Center(
+                child: MButton(
+                  onPressed: () => showInviteDialog(
+                    context,
+                    ref,
+                    roomId: '!room:example.org',
+                  ),
+                  child: const Text('Open invite'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    testWidgets('a bare user name asks for a full user ID', (tester) async {
+      final service = FakeMatrixService();
+      await openInvite(tester, service);
+      await tester.tap(find.text('Open invite'));
+      await tester.pumpAndSettle();
+
+      await _enterField(tester, _fieldLabeled('User ID'), 'kim');
+      await tester.tap(find.widgetWithText(MButton, 'Invite'));
+      await tester.pump();
+
+      expect(service.invited, isEmpty);
+      expect(
+        find.text('Enter a full user ID, such as @kim:example.org.'),
+        findsOneWidget,
+      );
+
+      await _enterField(tester, _fieldLabeled('User ID'), '@kim:example.org');
+      await tester.tap(find.widgetWithText(MButton, 'Invite'));
+      await tester.pumpAndSettle();
+
+      expect(service.invited.single.userId, '@kim:example.org');
+      expect(find.text('Invite to room'), findsNothing);
     });
   });
 

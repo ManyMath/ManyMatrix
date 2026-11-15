@@ -1,3 +1,5 @@
+import 'matrix_display.dart';
+
 /// Authentication state machine for the app shell.
 sealed class AuthState {
   const AuthState();
@@ -97,9 +99,8 @@ String friendlyLoginError(Object error) {
       lower.contains('manymatrix_worker.js') ||
       lower.contains('application/wasm') ||
       lower.contains('wasm runtime')) {
-    return 'The ManyMatrix browser runtime could not start. Deploy the '
-        'complete web release, including the worker and pkg directory, and '
-        'serve it over HTTP or HTTPS.';
+    return 'ManyMatrix could not start in this browser. Reload the page and '
+        'try again.';
   }
   if (lower.contains('mixed content')) {
     return 'This HTTPS page cannot connect to an HTTP homeserver. Use the '
@@ -109,10 +110,11 @@ String friendlyLoginError(Object error) {
       lower.contains('cross-origin') ||
       lower.contains('access-control') ||
       lower.contains('failed to fetch')) {
-    return 'The homeserver blocked this browser request. Verify its HTTPS '
-        'URL and Matrix CORS configuration.';
+    return 'Could not reach the homeserver from this browser. Check the '
+        'address and your connection.';
   }
   if (lower.contains('dns') ||
+      lower.contains('error sending request') ||
       lower.contains('connection refused') ||
       lower.contains('connection reset') ||
       lower.contains('timed out') ||
@@ -123,5 +125,5 @@ String friendlyLoginError(Object error) {
     return 'Could not reach the homeserver. Check the URL and your '
         'connection.';
   }
-  return 'Sign-in failed: $raw';
+  return 'Sign-in failed: ${matrixErrorText(error)}';
 }

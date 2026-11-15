@@ -293,7 +293,7 @@ class _RoomListBody extends HookConsumerWidget {
                 child: MAlert(
                   title: 'Rooms unavailable',
                   variant: MAlertVariant.destructive,
-                  message: 'Could not load rooms: $error',
+                  message: 'Could not load rooms: ${matrixErrorText(error)}',
                   maxWidth: 420,
                   actions: <Widget>[
                     MButton(

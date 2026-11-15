@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:manyui/manyui.dart';
 
 import '../matrix/providers.dart';
+import '../matrix/matrix_display.dart';
 
 /// Opens the "create room" dialog. On success, refreshes the room list and
 /// selects the new room. Returns the new room's ID, or null if cancelled.
@@ -89,8 +90,8 @@ class _CreateRoomDialogBody extends HookConsumerWidget {
       } on Object catch (err) {
         if (context.mounted) {
           error.value = createdRoomId.value == null
-              ? 'Could not create room: $err'
-              : 'The room was created, but its sync check failed: $err';
+              ? 'Could not create room: ${matrixErrorText(err)}'
+              : 'The room was created, but its sync check failed: ${matrixErrorText(err)}';
         }
       } finally {
         if (context.mounted) creating.value = false;
@@ -193,6 +194,11 @@ class _JoinRoomDialogBody extends HookConsumerWidget {
       if (joining.value) return;
       final target = roomIdOrAlias.value.trim();
       if (target.isEmpty) return;
+      if (!looksLikeMatrixId(target, sigils: '#!')) {
+        error.value = 'Enter a room ID or alias, such as #room:example.org.';
+        targetFocus.requestFocus();
+        return;
+      }
       joining.value = true;
       error.value = null;
       try {
@@ -212,7 +218,9 @@ class _JoinRoomDialogBody extends HookConsumerWidget {
         ref.read(selectedRoomIdProvider.notifier).state = roomId;
         if (context.mounted) Navigator.of(context).pop(roomId);
       } on Object catch (err) {
-        if (context.mounted) error.value = 'Could not join room: $err';
+        if (context.mounted) {
+          error.value = 'Could not join room: ${matrixErrorText(err)}';
+        }
       } finally {
         if (context.mounted) joining.value = false;
       }

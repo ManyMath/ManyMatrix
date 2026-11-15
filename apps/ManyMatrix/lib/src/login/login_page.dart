@@ -242,7 +242,7 @@ class LoginPage extends HookConsumerWidget {
           MSectionHeader(
             title: recovery == null ? 'Sign in to Matrix' : 'Sign in again',
             description: recovery == null
-                ? 'Connect to your homeserver to get started.'
+                ? 'Connect to your homeserver.'
                 : 'Reconnect ${recovery.label} on ${recovery.homeserverUrl}.',
             leading: const ManyMatrixMark(size: 42),
           ),
@@ -367,7 +367,7 @@ class LoginPage extends HookConsumerWidget {
           title: 'Desktop app required',
           description:
               matrixRuntimeUnsupportedReason ??
-              'This platform cannot run the Matrix bridge yet.',
+              'ManyMatrix does not run on this platform yet.',
         ),
       ],
     );

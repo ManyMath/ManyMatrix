@@ -109,8 +109,8 @@ class ThreadsPage extends HookConsumerWidget {
                     title: 'Threads unavailable',
                     variant: MAlertVariant.destructive,
                     message:
-                        'This homeserver did not provide the thread index. '
-                        'You can still use threads already loaded in rooms.\n\n$error',
+                        'This homeserver did not return a list of threads. '
+                        'You can still open threads from messages in rooms.\n\n${matrixErrorText(error)}',
                     maxWidth: 520,
                     actions: <Widget>[
                       MButton(
@@ -150,7 +150,7 @@ class ThreadsPage extends HookConsumerWidget {
                         child: MAlert(
                           title: 'Thread activity may be incomplete',
                           message:
-                              'Could not refresh threads after new activity. Retry to load the latest index.',
+                              'Could not refresh threads after new activity. Refresh to try again.',
                           maxWidth: 520,
                         ),
                       ),

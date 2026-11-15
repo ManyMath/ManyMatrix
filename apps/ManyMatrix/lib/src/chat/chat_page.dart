@@ -295,7 +295,8 @@ class ChatView extends HookConsumerWidget {
                   child: MAlert(
                     title: 'Messages unavailable',
                     variant: MAlertVariant.destructive,
-                    message: 'Could not load messages: $error',
+                    message:
+                        'Could not load messages: ${matrixErrorText(error)}',
                     maxWidth: 420,
                     actions: <Widget>[
                       MButton(
@@ -320,8 +321,9 @@ class ChatView extends HookConsumerWidget {
                           title: 'Older messages unavailable',
                           variant: MAlertVariant.destructive,
                           message:
-                              'The newest page contains thread replies only. '
-                              'Could not load the earlier conversation.',
+                              'The latest messages in this room are thread '
+                              'replies, and earlier messages could not be '
+                              'loaded.',
                           maxWidth: 420,
                           actions: <Widget>[
                             MButton(
@@ -625,7 +627,7 @@ class _ThreadPanel extends ConsumerWidget {
                                 title: 'Thread history unavailable',
                                 variant: MAlertVariant.destructive,
                                 message:
-                                    'Loaded room messages remain usable. Could not fetch the complete thread: $error',
+                                    'Could not load this thread: ${matrixErrorText(error)}',
                                 actions: <Widget>[
                                   MButton(
                                     variant: MButtonVariant.outline,
@@ -667,7 +669,7 @@ class _ThreadPanel extends ConsumerWidget {
                                     padding: const EdgeInsets.all(8),
                                     child: MAlert(
                                       message:
-                                          'Could not fetch the complete thread.',
+                                          'Could not load the rest of this thread.',
                                       actions: <Widget>[
                                         MButton(
                                           variant: MButtonVariant.outline,
@@ -1038,7 +1040,7 @@ class _Composer extends HookConsumerWidget {
       } on Object catch (error) {
         if (operationIsCurrent(service, scope)) {
           sendError.value =
-              '${composeTarget?.sendFailureLabel ?? 'Send failed'}: $error';
+              '${composeTarget?.sendFailureLabel ?? 'Send failed'}: ${matrixErrorText(error)}';
         }
       } finally {
         if (operationIsCurrent(service, scope)) sending.value = false;
@@ -1091,7 +1093,7 @@ class _Composer extends HookConsumerWidget {
             identical(currentOperationScope.value, scope) &&
             ref.read(activeAccountIdProvider) == activeAccountId &&
             (service == null || operationIsCurrent(service, scope))) {
-          sendError.value = 'Attachment failed: $error';
+          sendError.value = 'Attachment failed: ${matrixErrorText(error)}';
         }
       } finally {
         if (context.mounted &&
@@ -1302,7 +1304,9 @@ class _ComposeTargetBanner extends StatelessWidget {
             const SizedBox(width: 8),
             MIconButton(
               icon: MIconData.close,
-              label: 'Cancel compose target',
+              label: target.kind == _ComposeTargetKind.edit
+                  ? 'Cancel edit'
+                  : 'Cancel reply',
               size: MButtonSize.sm,
               onPressed: onClear,
             ),

@@ -108,7 +108,7 @@ void main() {
 
     expect(find.text('Threads unavailable'), findsOneWidget);
     expect(
-      find.textContaining('This homeserver did not provide the thread index'),
+      find.textContaining('This homeserver did not return a list of threads'),
       findsOneWidget,
     );
     await tester.tap(find.bySemanticsLabel('Back to rooms'));

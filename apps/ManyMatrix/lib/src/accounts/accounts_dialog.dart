@@ -7,6 +7,7 @@ import '../login/login_page.dart';
 import '../matrix/account.dart';
 import '../matrix/auth.dart';
 import '../matrix/providers.dart';
+import '../matrix/matrix_display.dart';
 
 /// Opens the saved-accounts switcher dialog.
 Future<void> showAccountsDialog(BuildContext context) {
@@ -245,7 +246,7 @@ class _AccountRow extends ConsumerWidget {
                         variant: MAlertVariant.destructive,
                         message:
                             'Local account data could not be removed. Close other '
-                            'ManyMatrix tabs and try again.\n\n$error',
+                            'ManyMatrix tabs and try again.\n\n${matrixErrorText(error)}',
                       ),
                       actions: <Widget>[
                         MButton(
