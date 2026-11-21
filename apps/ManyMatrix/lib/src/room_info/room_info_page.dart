@@ -303,10 +303,6 @@ class _EncryptionSectionState extends ConsumerState<_EncryptionSection> {
         loading: () => const MSectionHeader(
           title: 'Encryption',
           description: 'Checking room encryption status.',
-          status: MBadge(
-            variant: MBadgeVariant.outline,
-            child: Text('Checking'),
-          ),
         ),
         error: (error, _) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -315,10 +311,6 @@ class _EncryptionSectionState extends ConsumerState<_EncryptionSection> {
             MSectionHeader(
               title: 'Encryption',
               description: 'Room encryption status is unavailable.',
-              status: const MBadge(
-                variant: MBadgeVariant.destructive,
-                child: Text('Error'),
-              ),
               actions: <Widget>[
                 MButton(
                   variant: MButtonVariant.ghost,

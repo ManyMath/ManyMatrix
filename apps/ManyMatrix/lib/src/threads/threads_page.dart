@@ -283,22 +283,11 @@ class _ThreadTile extends StatelessWidget {
         ),
       ),
       trailing: ExcludeSemantics(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Text(
-              formatRoomListTimestamp(thread.lastActivityTimestamp),
-              style: theme.typography.caption.copyWith(
-                color: unread
-                    ? theme.colors.primary
-                    : theme.colors.mutedForeground,
-              ),
-            ),
-            const SizedBox(height: 4),
-            const MIcon(MIconData.chevronRight, size: 16),
-          ],
+        child: Text(
+          formatRoomListTimestamp(thread.lastActivityTimestamp),
+          style: theme.typography.caption.copyWith(
+            color: unread ? theme.colors.primary : theme.colors.mutedForeground,
+          ),
         ),
       ),
       onTap: onTap,

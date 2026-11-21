@@ -298,7 +298,10 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('Error'), findsOneWidget);
+      expect(
+        find.text('Room encryption status is unavailable.'),
+        findsOneWidget,
+      );
       expect(find.textContaining('Could not check encryption'), findsOneWidget);
       expect(find.widgetWithText(MButton, 'Retry'), findsOneWidget);
     });

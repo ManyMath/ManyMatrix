@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
@@ -57,6 +58,13 @@ class MessageBubble extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final downloadInProgress = useState(false);
+    final hovered = useState(false);
+    final focusWithin = useState(false);
+    // Without a mouse nothing can hover, so the menu button stays on screen.
+    final mouseTracker = WidgetsBinding.instance.mouseTracker;
+    useListenable(mouseTracker);
+    final showMoreButton =
+        hovered.value || focusWithin.value || !mouseTracker.mouseIsConnected;
     final theme = MTheme.of(context);
     final background = isMine ? theme.colors.primary : theme.colors.muted;
     final foreground = isMine
@@ -92,6 +100,12 @@ class MessageBubble extends HookConsumerWidget {
               }
             : null);
     final moreActions = <_MessageAction>[
+      if (onReply != null)
+        _MessageAction(
+          label: 'Reply',
+          icon: MIconData.message,
+          onPressed: onReply!,
+        ),
       if (downloadAttachment != null)
         _MessageAction(
           label: 'Download attachment',
@@ -131,12 +145,12 @@ class MessageBubble extends HookConsumerWidget {
           onPressed: () => _confirmDelete(context, ref),
         ),
     ];
-    final threadSemantics = threadReplyCount == 0
-        ? 'Open thread, no replies'
-              '${threadUnreadKnown ? '' : ', unread status unavailable'}'
-        : 'Open thread, $threadReplyCount ${threadReplyCount == 1 ? 'reply' : 'replies'}'
-              '${threadUnreadCount == 0 ? '' : ', $threadUnreadCount unread'}'
-              '${threadUnreadKnown ? '' : ', unread status unavailable'}';
+    final threadSemantics =
+        'Open thread, $threadReplyCount ${threadReplyCount == 1 ? 'reply' : 'replies'}'
+        '${threadUnreadCount == 0 ? '' : ', $threadUnreadCount unread'}'
+        '${threadUnreadKnown ? '' : ', unread status unavailable'}';
+    // What stays under the bubble is state, the thread's reply count, and the
+    // download button a file message needs. Every other action is in the menu.
     final actions = <Widget>[
       if (downloadAttachment != null)
         MIconButton(
@@ -145,14 +159,7 @@ class MessageBubble extends HookConsumerWidget {
           size: MButtonSize.sm,
           onPressed: downloadInProgress.value ? null : downloadAttachment,
         ),
-      if (onReply != null)
-        MIconButton(
-          icon: MIconData.message,
-          label: 'Reply',
-          size: MButtonSize.sm,
-          onPressed: onReply,
-        ),
-      if (onOpenThread != null)
+      if (onOpenThread != null && threadReplyCount > 0)
         MButton(
           variant: MButtonVariant.ghost,
           size: MButtonSize.sm,
@@ -167,20 +174,17 @@ class MessageBubble extends HookConsumerWidget {
             children: <Widget>[
               const MIcon(MIconData.message, size: 17),
               const SizedBox(width: 5),
-              if (threadReplyCount == 0)
-                Text('Thread', style: theme.typography.label)
-              else
-                Text(
-                  threadReplyCount > 99 ? '99+' : '$threadReplyCount',
-                  style: theme.typography.label.copyWith(
-                    fontFeatures: const <FontFeature>[
-                      FontFeature.tabularFigures(),
-                    ],
-                    fontWeight: threadUnreadCount > 0
-                        ? FontWeight.w700
-                        : FontWeight.w500,
-                  ),
+              Text(
+                threadReplyCount > 99 ? '99+' : '$threadReplyCount',
+                style: theme.typography.label.copyWith(
+                  fontFeatures: const <FontFeature>[
+                    FontFeature.tabularFigures(),
+                  ],
+                  fontWeight: threadUnreadCount > 0
+                      ? FontWeight.w700
+                      : FontWeight.w500,
                 ),
+              ),
               if (threadUnreadCount > 0) ...<Widget>[
                 const SizedBox(width: 5),
                 ExcludeSemantics(
@@ -197,8 +201,11 @@ class MessageBubble extends HookConsumerWidget {
             ],
           ),
         ),
-      _MessageMoreButton(actions: moreActions, alignToTrailingEdge: isMine),
     ];
+    final moreButton = _MessageMoreButton(
+      actions: moreActions,
+      visible: showMoreButton,
+    );
 
     return MContextMenu(
       semanticLabel: 'Message actions',
@@ -210,136 +217,165 @@ class MessageBubble extends HookConsumerWidget {
             onTap: moreActions[index].onPressed,
           ),
       ],
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final availableWidth = constraints.maxWidth.isFinite
-                ? constraints.maxWidth
-                : 640.0;
-            final maxBubbleWidth = availableWidth < 700
-                ? availableWidth * 0.82
-                : 560.0;
-            final minBubbleWidth = maxBubbleWidth < 112
-                ? maxBubbleWidth
-                : 112.0;
+      child: MouseRegion(
+        onEnter: (_) => hovered.value = true,
+        onExit: (_) => hovered.value = false,
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onFocusChange: (value) => focusWithin.value = value,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final availableWidth = constraints.maxWidth.isFinite
+                    ? constraints.maxWidth
+                    : 640.0;
+                final maxBubbleWidth = availableWidth < 700
+                    ? availableWidth * 0.82
+                    : 560.0;
+                final minBubbleWidth = maxBubbleWidth < 112
+                    ? maxBubbleWidth
+                    : 112.0;
 
-            final bubbleColumn = ConstrainedBox(
-              constraints: BoxConstraints(
-                minWidth: minBubbleWidth,
-                maxWidth: maxBubbleWidth,
-              ),
-              child: Column(
-                crossAxisAlignment: isMine
-                    ? CrossAxisAlignment.end
-                    : CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 3),
-                    child: Text(
-                      '$author  ${formatTimestamp(message.timestamp)}'
-                      '${message.editedAt == null ? '' : ' edited'}',
-                      style: theme.typography.caption.copyWith(
-                        color: theme.colors.mutedForeground,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                // The menu button sits beside the bubble, so the column is wider
+                // than the bubble by the button's slot.
+                final maxColumnWidth = math.min(
+                  availableWidth,
+                  maxBubbleWidth + _moreButtonSlot,
+                );
+
+                final bubbleColumn = ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minWidth: math.min(minBubbleWidth, maxColumnWidth),
+                    maxWidth: maxColumnWidth,
                   ),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: background,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        if (message.inReplyTo != null &&
-                            !isThreadReply) ...<Widget>[
-                          _MessageContextLine(text: 'Reply', color: foreground),
-                          const SizedBox(height: 4),
-                        ],
-                        if (isThreadReply) ...<Widget>[
-                          _MessageContextLine(
-                            text: 'Thread reply',
-                            color: foreground,
+                  child: Column(
+                    crossAxisAlignment: isMine
+                        ? CrossAxisAlignment.end
+                        : CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 3),
+                        child: Text(
+                          '$author  ${formatTimestamp(message.timestamp)}'
+                          '${message.editedAt == null ? '' : ' edited'}',
+                          style: theme.typography.caption.copyWith(
+                            color: theme.colors.mutedForeground,
                           ),
-                          const SizedBox(height: 4),
-                        ],
-                        if (kindLabel != null) ...<Widget>[
-                          _MessageContextLine(
-                            text: kindLabel,
-                            color: foreground,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          if (isMine) ...<Widget>[
+                            moreButton,
+                            const SizedBox(width: _moreButtonGap),
+                          ],
+                          Expanded(
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: background,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  // Thread replies only appear in the thread
+                                  // panel, whose heading already says so.
+                                  if (message.inReplyTo != null &&
+                                      !isThreadReply) ...<Widget>[
+                                    _MessageContextLine(
+                                      text: 'Reply',
+                                      color: foreground,
+                                    ),
+                                    const SizedBox(height: 4),
+                                  ],
+                                  if (kindLabel != null) ...<Widget>[
+                                    _MessageContextLine(
+                                      text: kindLabel,
+                                      color: foreground,
+                                    ),
+                                    const SizedBox(height: 4),
+                                  ],
+                                  Text(
+                                    body,
+                                    style: theme.typography.body.copyWith(
+                                      color: foreground,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
-                          const SizedBox(height: 4),
+                          if (!isMine) ...<Widget>[
+                            const SizedBox(width: _moreButtonGap),
+                            moreButton,
+                          ],
                         ],
-                        Text(
-                          body,
-                          style: theme.typography.body.copyWith(
-                            color: foreground,
+                      ),
+                      if (hasMetadata)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Wrap(
+                            alignment: isMine
+                                ? WrapAlignment.end
+                                : WrapAlignment.start,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 4,
+                            runSpacing: 4,
+                            children: <Widget>[
+                              for (final entry in reactionCounts.entries)
+                                _ReactionCountChip(
+                                  reactionKey: entry.key,
+                                  count: entry.value,
+                                ),
+                              if (readReceiptSummary != null)
+                                Text(
+                                  readReceiptSummary,
+                                  style: theme.typography.caption.copyWith(
+                                    color: theme.colors.mutedForeground,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                            ],
                           ),
                         ),
-                      ],
-                    ),
+                      if (actions.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: MActionRow(
+                            alignment: isMine
+                                ? WrapAlignment.end
+                                : WrapAlignment.start,
+                            spacing: 4,
+                            runSpacing: 4,
+                            children: actions,
+                          ),
+                        ),
+                    ],
                   ),
-                  if (hasMetadata)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Wrap(
-                        alignment: isMine
-                            ? WrapAlignment.end
-                            : WrapAlignment.start,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 4,
-                        runSpacing: 4,
-                        children: <Widget>[
-                          for (final entry in reactionCounts.entries)
-                            _ReactionCountChip(
-                              reactionKey: entry.key,
-                              count: entry.value,
-                            ),
-                          if (readReceiptSummary != null)
-                            Text(
-                              readReceiptSummary,
-                              style: theme.typography.caption.copyWith(
-                                color: theme.colors.mutedForeground,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                        ],
-                      ),
-                    ),
-                  if (actions.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: MActionRow(
-                        alignment: isMine
-                            ? WrapAlignment.end
-                            : WrapAlignment.start,
-                        spacing: 4,
-                        runSpacing: 4,
-                        children: actions,
-                      ),
-                    ),
-                ],
-              ),
-            );
+                );
 
-            return Align(
-              alignment: isMine
-                  ? AlignmentDirectional.centerEnd
-                  : AlignmentDirectional.centerStart,
-              child: bubbleColumn,
-            );
-          },
+                return Align(
+                  alignment: isMine
+                      ? AlignmentDirectional.centerEnd
+                      : AlignmentDirectional.centerStart,
+                  child: bubbleColumn,
+                );
+              },
+            ),
+          ),
         ),
       ),
     );
@@ -455,6 +491,9 @@ class MessageBubble extends HookConsumerWidget {
     );
   }
 }
+
+const double _moreButtonGap = 4;
+const double _moreButtonSlot = 32 + _moreButtonGap;
 
 String _displayBody(MessageEvent message) {
   final formattedBody = message.formattedBody;
@@ -605,13 +644,13 @@ class _MessageAction {
 }
 
 class _MessageMoreButton extends StatefulWidget {
-  const _MessageMoreButton({
-    required this.actions,
-    required this.alignToTrailingEdge,
-  });
+  const _MessageMoreButton({required this.actions, required this.visible});
 
   final List<_MessageAction> actions;
-  final bool alignToTrailingEdge;
+
+  /// Whether the button is painted. It stays focusable, tappable and in the
+  /// accessibility tree either way, and stays painted while its menu is open.
+  final bool visible;
 
   @override
   State<_MessageMoreButton> createState() => _MessageMoreButtonState();
@@ -628,19 +667,11 @@ class _MessageMoreButtonState extends State<_MessageMoreButton> {
 
   @override
   Widget build(BuildContext context) {
-    const menuWidth = 196.0;
-    const anchorWidth = 32.0;
-    final anchorButton = MIconButton(
-      icon: MIconData.moreHorizontal,
-      label: 'More message actions',
-      size: MButtonSize.sm,
-      onPressed: _controller.toggle,
-    );
-    final popover = MPopover(
+    return MPopover(
       controller: _controller,
       semanticLabel: 'More message actions',
       popoverBuilder: (context, close) => SizedBox(
-        width: menuWidth,
+        width: 196,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -660,7 +691,8 @@ class _MessageMoreButtonState extends State<_MessageMoreButton> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      MIcon(action.icon, size: 16),
+                      // The icon's own name would be read before the label.
+                      ExcludeSemantics(child: MIcon(action.icon, size: 16)),
                       const SizedBox(width: 8),
                       Flexible(child: Text(action.label)),
                     ],
@@ -670,26 +702,19 @@ class _MessageMoreButtonState extends State<_MessageMoreButton> {
           ],
         ),
       ),
-      child: widget.alignToTrailingEdge
-          ? SizedBox(
-              width: menuWidth,
-              child: Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: anchorButton,
-              ),
-            )
-          : anchorButton,
-    );
-
-    if (!widget.alignToTrailingEdge) return popover;
-
-    return SizedBox.square(
-      dimension: anchorWidth,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: <Widget>[
-          PositionedDirectional(end: 0, width: menuWidth, child: popover),
-        ],
+      child: ListenableBuilder(
+        listenable: _controller,
+        builder: (context, child) => Opacity(
+          opacity: widget.visible || _controller.isOpen ? 1 : 0,
+          alwaysIncludeSemantics: true,
+          child: child,
+        ),
+        child: MIconButton(
+          icon: MIconData.moreHorizontal,
+          label: 'More message actions',
+          size: MButtonSize.sm,
+          onPressed: _controller.toggle,
+        ),
       ),
     );
   }

@@ -497,7 +497,6 @@ class ChatView extends HookConsumerWidget {
               onReply: replyInThread,
               onEdit: (message) =>
                   composeTarget.value = _ComposeTarget.edit(message),
-              onThreadReply: replyInThread,
             ),
           ),
         Container(height: 1, color: theme.colors.border),
@@ -546,7 +545,6 @@ class _ThreadPanel extends ConsumerWidget {
     required this.onClose,
     required this.onReply,
     required this.onEdit,
-    required this.onThreadReply,
   });
 
   final String roomId;
@@ -556,7 +554,6 @@ class _ThreadPanel extends ConsumerWidget {
   final VoidCallback onClose;
   final ValueChanged<MessageEvent> onReply;
   final ValueChanged<MessageEvent> onEdit;
-  final ValueChanged<MessageEvent> onThreadReply;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -583,6 +580,13 @@ class _ThreadPanel extends ConsumerWidget {
         authoritativeReplyCount != null && authoritativeReplyCount > replyCount
         ? authoritativeReplyCount
         : replyCount;
+    // Some homeservers hand out a next-page token even when the thread is
+    // complete; once every counted reply is here there is nothing older.
+    final allRepliesLoaded =
+        authoritativeReplyCount != null &&
+        replyCount >= authoritativeReplyCount;
+    final canLoadOlder =
+        remote.valueOrNull?.canLoadOlder == true && !allRepliesLoaded;
     final replyCountLabel = totalReplyCount == replyCount
         ? '$totalReplyCount ${totalReplyCount == 1 ? 'reply' : 'replies'}'
         : '$totalReplyCount replies, $replyCount loaded';
@@ -654,8 +658,7 @@ class _ThreadPanel extends ConsumerWidget {
                             itemCount:
                                 messages.length +
                                 (remote.hasError ||
-                                        remote.valueOrNull?.canLoadOlder ==
-                                            true ||
+                                        canLoadOlder ||
                                         remote.valueOrNull?.loadingOlder ==
                                             true ||
                                         remote.valueOrNull?.olderError != null
@@ -738,7 +741,6 @@ class _ThreadPanel extends ConsumerWidget {
                                 onEdit: isMine && message.msgtype == 'm.text'
                                     ? () => onEdit(message)
                                     : null,
-                                onThreadReply: () => onThreadReply(message),
                               );
                             },
                           ),

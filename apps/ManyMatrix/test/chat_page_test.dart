@@ -23,8 +23,7 @@ void main() {
     );
 
     await _pumpChat(tester, service);
-    await _tapAction(tester, 'Reply');
-    await tester.pump();
+    await _replyToFirstMessage(tester);
 
     expect(find.text('Replying to bob'), findsOneWidget);
 
@@ -39,7 +38,6 @@ void main() {
     ]);
     expect(find.text('Replying to bob'), findsNothing);
     expect(find.text('Answer'), findsOneWidget);
-    expect(find.bySemanticsLabel('Reply'), findsWidgets);
     expect(find.textContaining(r'$event-1'), findsNothing);
   });
 
@@ -83,7 +81,7 @@ void main() {
     expect(service.textCalls, isEmpty);
     expect(find.text('Thread reply to alice'), findsOneWidget);
     expect(find.text('Thread answer'), findsOneWidget);
-    expect(find.text('Thread reply'), findsWidgets);
+    expect(find.text('Thread reply'), findsNothing);
     expect(find.textContaining(r'$root-event'), findsNothing);
 
     final nestedBubble = find.ancestor(
@@ -92,9 +90,14 @@ void main() {
     );
     await tester.tap(
       find
-          .descendant(of: nestedBubble, matching: _iconButtonFinder('Reply'))
+          .descendant(
+            of: nestedBubble,
+            matching: _iconButtonFinder('More message actions'),
+          )
           .first,
     );
+    await tester.pump();
+    await tester.tap(find.text('Reply'));
     await tester.pump();
     expect(find.text('Thread reply to bob'), findsOneWidget);
     await tester.enterText(find.byType(EditableText), 'Nested answer');
@@ -162,6 +165,41 @@ void main() {
       expect(find.text('Loaded reply'), findsOneWidget);
     },
   );
+
+  testWidgets('offers older replies only while some are missing', (
+    tester,
+  ) async {
+    final messages = <MessageEvent>[
+      _message(r'$root', sender: '@alice:example.org', body: 'Root'),
+      _message(
+        r'$reply',
+        sender: '@bob:example.org',
+        body: 'Only reply',
+        threadRoot: r'$root',
+      ),
+    ];
+    for (final (count, shown) in const [(1, false), (3, true)]) {
+      final service = _FakeThreadMatrixService(
+        initialMessages: messages,
+        authoritativeReplyCount: count,
+        threadEndToken: 'more',
+      );
+      await _pumpChat(tester, service);
+      await tester.tap(
+        find.bySemanticsLabel(
+          'Open thread, $count ${count == 1 ? 'reply' : 'replies'}',
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Load older replies'),
+        shown ? findsOneWidget : findsNothing,
+        reason: '$count counted replies',
+      );
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
 
   testWidgets('inserts room-only history behind newer server replies', (
     tester,
@@ -360,8 +398,7 @@ void main() {
       'Original',
     );
 
-    await _tapAction(tester, 'Reply');
-    await tester.pump();
+    await _replyToFirstMessage(tester);
     expect(find.text('Replying to alice'), findsOneWidget);
     expect(
       tester.widget<EditableText>(find.byType(EditableText)).controller.text,
@@ -744,8 +781,7 @@ void main() {
     await _tapAction(tester, 'Send message');
     await tester.pump();
 
-    await _tapAction(tester, 'Reply');
-    await tester.pump();
+    await _replyToFirstMessage(tester);
     await tester.enterText(find.byType(EditableText), 'New reply draft');
     await tester.pump();
     sendResult.complete(r'$late-event');
@@ -804,6 +840,12 @@ Finder _iconButtonFinder(String label) => find.byWidgetPredicate(
 
 Future<void> _openMessageActions(WidgetTester tester) async {
   await _tapAction(tester, 'More message actions');
+}
+
+Future<void> _replyToFirstMessage(WidgetTester tester) async {
+  await _openMessageActions(tester);
+  await tester.tap(find.text('Reply'));
+  await tester.pump();
 }
 
 Future<void> _selectMessageMode(WidgetTester tester, String label) async {
@@ -1075,8 +1117,10 @@ class _FakeThreadMatrixService extends _FakeMatrixService
     this.authoritativeReplyCount = 1,
     this.indexFuture,
     this.remoteReplies,
+    this.threadEndToken,
   });
 
+  final String? threadEndToken;
   final int authoritativeReplyCount;
   final Future<List<ThreadSummary>>? indexFuture;
   final List<MessageEvent>? remoteReplies;
@@ -1111,8 +1155,11 @@ class _FakeThreadMatrixService extends _FakeMatrixService
     String threadRootEventId, {
     String? fromToken,
     int limit = 50,
-  }) async =>
-      PaginatedThreadMessages(root: _root, messages: remoteReplies ?? _replies);
+  }) async => PaginatedThreadMessages(
+    root: _root,
+    messages: remoteReplies ?? _replies,
+    endToken: threadEndToken,
+  );
 
   @override
   Future<void> sendThreadReadReceipt(

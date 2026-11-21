@@ -1,3 +1,6 @@
+import 'dart:ui';
+
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -85,7 +88,7 @@ void main() {
     expect(find.text('fallback'), findsNothing);
   });
 
-  testWidgets('shows reply, thread, and attachment context', (tester) async {
+  testWidgets('shows attachment context without relation ids', (tester) async {
     var downloads = 0;
     await tester.pumpWidget(
       ProviderScope(
@@ -114,7 +117,8 @@ void main() {
       ),
     );
 
-    expect(find.text('Thread reply'), findsOneWidget);
+    expect(find.text('Thread reply'), findsNothing);
+    expect(find.text('Reply'), findsNothing);
     expect(find.textContaining(r'$parent-event'), findsNothing);
     expect(find.textContaining(r'$thread-root'), findsNothing);
     await tester.tap(
@@ -214,6 +218,7 @@ void main() {
     );
     expect(threadButton, findsOneWidget);
     expect(find.text('2'), findsOneWidget);
+    expect(tester.getSize(threadButton).height, greaterThanOrEqualTo(40));
     await tester.tap(threadButton);
     await _openActions(tester);
     await tester.tap(find.text('Reply in thread'));
@@ -222,9 +227,8 @@ void main() {
     expect(replies, 1);
   });
 
-  testWidgets('keeps a visible 40px thread action before any replies', (
-    tester,
-  ) async {
+  testWidgets('shows no thread button before any replies', (tester) async {
+    var replies = 0;
     await tester.pumpWidget(
       ProviderScope(
         child: MWidgetsApp(
@@ -240,15 +244,92 @@ void main() {
             ),
             isMine: false,
             onOpenThread: () {},
+            onThreadReply: () => replies++,
           ),
         ),
       ),
     );
 
-    final action = find.bySemanticsLabel('Open thread, no replies');
-    expect(action, findsOneWidget);
-    expect(find.text('Thread'), findsOneWidget);
-    expect(tester.getSize(action).height, greaterThanOrEqualTo(40));
+    expect(find.bySemanticsLabel(RegExp('^Open thread')), findsNothing);
+    expect(find.text('Thread'), findsNothing);
+
+    await _openActions(tester);
+    await tester.tap(find.text('Reply in thread'));
+    expect(replies, 1);
+  });
+
+  testWidgets('hides the menu button from a mouse until hover or focus', (
+    tester,
+  ) async {
+    var replied = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MWidgetsApp(
+          debugShowCheckedModeBanner: false,
+          // A column gives the bubble the unbounded height a timeline does.
+          home: Column(
+            children: <Widget>[
+              MessageBubble(
+                message: MessageEvent(
+                  eventId: 'event-1',
+                  roomId: '!room:example.org',
+                  sender: '@alice:example.org',
+                  body: 'Root',
+                  msgtype: 'm.text',
+                  timestamp: 1700000000000,
+                ),
+                isMine: false,
+                onReply: () => replied++,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final button = find.bySemanticsLabel('More message actions');
+    double opacity() => tester
+        .widget<Opacity>(
+          find
+              .ancestor(
+                of: find.byType(MIconButton),
+                matching: find.byType(Opacity),
+              )
+              .first,
+        )
+        .opacity;
+
+    // Touch only: nothing can hover, so the button is always painted.
+    expect(opacity(), 1);
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(700, 500));
+    addTearDown(mouse.removePointer);
+    await tester.pump();
+    expect(opacity(), 0);
+    expect(button, findsWidgets, reason: 'still in the accessibility tree');
+
+    await mouse.moveTo(tester.getCenter(find.text('Root')));
+    await tester.pump();
+    expect(opacity(), 1);
+
+    await mouse.moveTo(const Offset(700, 500));
+    await tester.pump();
+    expect(opacity(), 0);
+
+    // Keyboard focus reveals it, and the menu holds the reply action. The
+    // popover anchor is a tab stop of its own before the button.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(opacity(), 1);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(opacity(), 1);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    await tester.tap(find.text('Reply'));
+    await tester.pump();
+    expect(replied, 1);
   });
 
   testWidgets('marks edited messages', (tester) async {
