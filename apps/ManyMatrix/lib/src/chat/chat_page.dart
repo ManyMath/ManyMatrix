@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -312,6 +313,10 @@ class ChatView extends HookConsumerWidget {
               ),
               data: (data) {
                 final mainMessages = data.mainNewestFirst;
+                final messagesById = <String, MessageEvent>{
+                  for (final message in data.newestFirst)
+                    message.eventId: message,
+                };
                 if (mainMessages.isEmpty) {
                   if (data.olderError != null) {
                     return Center(
@@ -434,6 +439,9 @@ class ChatView extends HookConsumerWidget {
                             final isMine =
                                 currentUserId != null &&
                                 message.sender == currentUserId;
+                            final replyTarget = message.inReplyTo == null
+                                ? null
+                                : messagesById[message.inReplyTo];
                             final indexedThread =
                                 roomThreadsByRoot[message.eventId];
                             final loadedThreadReplyCount =
@@ -456,6 +464,12 @@ class ChatView extends HookConsumerWidget {
                                       is AsyncData<List<ThreadSummary>> &&
                                   !threadIndexStale &&
                                   indexedThread?.unreadCount != null,
+                              replyPreview: replyTarget == null
+                                  ? null
+                                  : replyPreviewText(
+                                      replyTarget,
+                                      currentUserId: currentUserId,
+                                    ),
                               reactions: data.reactionsFor(message.eventId),
                               receipts: isMine
                                   ? data
@@ -846,10 +860,13 @@ class _ComposeTarget {
 
   String get threadRootId => message.threadRoot ?? message.eventId;
 
-  String get modeLabel => switch (kind) {
-    _ComposeTargetKind.reply => 'Replying to',
-    _ComposeTargetKind.edit => 'Editing',
-    _ComposeTargetKind.thread => 'Thread reply to',
+  /// Only your own messages can be edited, so that title names no one.
+  String get bannerTitle => switch (kind) {
+    _ComposeTargetKind.reply =>
+      'Replying to ${matrixUserDisplayName(message.sender)}',
+    _ComposeTargetKind.edit => 'Editing message',
+    _ComposeTargetKind.thread =>
+      'Thread reply to ${matrixUserDisplayName(message.sender)}',
   };
 
   String get sendFailureLabel => switch (kind) {
@@ -908,6 +925,7 @@ class _Composer extends HookConsumerWidget {
     final draft = useValueListenable(controller);
     final htmlDraft = useValueListenable(htmlController);
     final typingTimer = useRef<Timer?>(null);
+    final composerFocus = useFocusNode(debugLabel: 'Message composer');
 
     bool operationIsCurrent(MatrixService service, Object scope) {
       if (!context.mounted || !identical(currentOperationScope.value, scope)) {
@@ -929,6 +947,21 @@ class _Composer extends HookConsumerWidget {
           () => typingTimer.value?.cancel(),
       const [],
     );
+    // Choosing Reply or Edit puts the cursor where the text goes. Opening a
+    // thread does too, except on phones, which keep the on-screen keyboard
+    // closed while the thread is read.
+    final shownTargetKey = useRef<String?>(targetKey);
+    useEffect(() {
+      final changed = shownTargetKey.value != targetKey;
+      shownTargetKey.value = targetKey;
+      final kind = target?.kind;
+      if (changed &&
+          kind != null &&
+          (kind != _ComposeTargetKind.thread || _hardwareKeyboardExpected)) {
+        composerFocus.requestFocus();
+      }
+      return null;
+    }, <Object?>[targetKey]);
 
     void clearTarget() {
       if (target?.kind == _ComposeTargetKind.edit) {
@@ -1045,7 +1078,10 @@ class _Composer extends HookConsumerWidget {
               '${composeTarget?.sendFailureLabel ?? 'Send failed'}: ${matrixErrorText(error)}';
         }
       } finally {
-        if (operationIsCurrent(service, scope)) sending.value = false;
+        if (operationIsCurrent(service, scope)) {
+          sending.value = false;
+          composerFocus.requestFocus();
+        }
       }
     }
 
@@ -1197,26 +1233,41 @@ class _Composer extends HookConsumerWidget {
                 const SizedBox(width: 8),
               ],
               Expanded(
-                child: MTextField(
-                  controller: controller,
-                  placeholder: switch (target?.kind) {
-                    _ComposeTargetKind.edit => 'Edit message...',
-                    _ComposeTargetKind.reply ||
-                    _ComposeTargetKind.thread => 'Write a reply...',
-                    null =>
-                      mode.value == _ComposerMode.html
-                          ? 'Plain-text fallback'
-                          : 'Write a message',
+                child: CallbackShortcuts(
+                  bindings: <ShortcutActivator, VoidCallback>{
+                    if (_hardwareKeyboardExpected)
+                      const SingleActivator(LogicalKeyboardKey.enter): send,
+                    if (_hardwareKeyboardExpected)
+                      const SingleActivator(LogicalKeyboardKey.numpadEnter):
+                          send,
+                    if (target != null)
+                      const SingleActivator(LogicalKeyboardKey.escape):
+                          clearTarget,
                   },
-                  semanticLabel: mode.value == _ComposerMode.html
-                      ? 'Plain-text message fallback'
-                      : 'Message',
-                  enabled: !sending.value,
-                  minLines: 1,
-                  maxLines: 5,
-                  keyboardType: TextInputType.multiline,
-                  textInputAction: TextInputAction.newline,
-                  onChanged: onChanged,
+                  child: MTextField(
+                    controller: controller,
+                    focusNode: composerFocus,
+                    placeholder: switch (target?.kind) {
+                      _ComposeTargetKind.edit => 'Edit message',
+                      _ComposeTargetKind.reply ||
+                      _ComposeTargetKind.thread => 'Write a reply',
+                      null =>
+                        mode.value == _ComposerMode.html
+                            ? 'Plain-text fallback'
+                            : 'Write a message',
+                    },
+                    semanticLabel: mode.value == _ComposerMode.html
+                        ? 'Plain-text message fallback'
+                        : 'Message',
+                    // Read-only rather than disabled while sending, so the
+                    // field keeps keyboard focus for the next message.
+                    readOnly: sending.value,
+                    minLines: 1,
+                    maxLines: 5,
+                    keyboardType: TextInputType.multiline,
+                    textInputAction: TextInputAction.newline,
+                    onChanged: onChanged,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -1258,6 +1309,14 @@ class _Composer extends HookConsumerWidget {
   }
 }
 
+/// Whether typing happens on a hardware keyboard. There Enter sends and
+/// Shift+Enter starts a new line; on phones and tablets the on-screen Enter
+/// key adds a line and the send button sends.
+bool get _hardwareKeyboardExpected => switch (defaultTargetPlatform) {
+  TargetPlatform.android || TargetPlatform.iOS => false,
+  _ => true,
+};
+
 class _ComposeTargetBanner extends StatelessWidget {
   const _ComposeTargetBanner({required this.target, required this.onClear});
 
@@ -1283,8 +1342,7 @@ class _ComposeTargetBanner extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   Text(
-                    '${target.modeLabel} '
-                    '${matrixUserDisplayName(target.message.sender)}',
+                    target.bannerTitle,
                     style: theme.typography.label.copyWith(
                       color: theme.colors.foreground,
                     ),

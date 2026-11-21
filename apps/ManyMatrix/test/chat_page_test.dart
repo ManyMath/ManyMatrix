@@ -41,6 +41,112 @@ void main() {
     expect(find.textContaining(r'$event-1'), findsNothing);
   });
 
+  testWidgets('the composer keeps focus after sending', (tester) async {
+    final service = _FakeMatrixService(initialMessages: const <MessageEvent>[]);
+    await _pumpChat(tester, service);
+
+    await tester.enterText(find.byType(EditableText), 'First');
+    await tester.pump();
+    await _tapAction(tester, 'Send message');
+    await tester.pumpAndSettle();
+
+    expect(service.textCalls.single.body, 'First');
+    final composer = tester.widget<EditableText>(find.byType(EditableText));
+    expect(composer.controller.text, isEmpty);
+    expect(composer.focusNode.hasFocus, isTrue);
+  });
+
+  testWidgets('Enter sends and Shift+Enter adds a line', (tester) async {
+    final service = _FakeMatrixService(initialMessages: const <MessageEvent>[]);
+    await _pumpChat(tester, service);
+
+    await tester.enterText(find.byType(EditableText), 'Hello');
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pump();
+    expect(service.textCalls, isEmpty);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(service.textCalls, <_MessageCall>[
+      const _MessageCall(roomId: _roomId, body: 'Hello'),
+    ]);
+  }, variant: TargetPlatformVariant.desktop());
+
+  testWidgets(
+    'Enter adds a line on phones',
+    (tester) async {
+      final service = _FakeMatrixService(
+        initialMessages: const <MessageEvent>[],
+      );
+      await _pumpChat(tester, service);
+
+      await tester.enterText(find.byType(EditableText), 'Hello');
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(service.textCalls, isEmpty);
+    },
+    variant: TargetPlatformVariant(<TargetPlatform>{
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
+
+  testWidgets('choosing Reply focuses the composer and Escape cancels it', (
+    tester,
+  ) async {
+    final service = _FakeMatrixService(
+      initialMessages: <MessageEvent>[
+        _message(r'$event-1', sender: '@bob:example.org', body: 'Original'),
+      ],
+    );
+    await _pumpChat(tester, service);
+    await _replyToFirstMessage(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Replying to bob'), findsOneWidget);
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
+      isTrue,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Replying to bob'), findsNothing);
+  }, variant: TargetPlatformVariant.desktop());
+
+  testWidgets('a reply names the message it answers when it is loaded', (
+    tester,
+  ) async {
+    final service = _FakeMatrixService(
+      initialMessages: <MessageEvent>[
+        _message(
+          r'$question',
+          sender: '@bob:example.org',
+          body: 'Lunch at\none?',
+        ),
+        _message(
+          r'$answer',
+          sender: '@alice:example.org',
+          body: 'Yes',
+          inReplyTo: r'$question',
+        ),
+        _message(
+          r'$orphan',
+          sender: '@bob:example.org',
+          body: 'About that',
+          inReplyTo: r'$not-loaded',
+        ),
+      ],
+    );
+    await _pumpChat(tester, service);
+
+    expect(find.text('Reply to bob: Lunch at one?'), findsOneWidget);
+    expect(find.text('Reply'), findsOneWidget);
+  });
+
   testWidgets('sends thread replies against the thread root', (tester) async {
     final service = _FakeMatrixService(
       initialMessages: <MessageEvent>[
@@ -282,7 +388,7 @@ void main() {
     await tester.tap(find.text('Edit'));
     await tester.pump();
 
-    expect(find.text('Editing alice'), findsOneWidget);
+    expect(find.text('Editing message'), findsOneWidget);
 
     await tester.enterText(find.byType(EditableText), 'Edited body');
     await tester.pump();
@@ -296,7 +402,7 @@ void main() {
         newBody: 'Edited body',
       ),
     ]);
-    expect(find.text('Editing alice'), findsNothing);
+    expect(find.text('Editing message'), findsNothing);
     expect(find.text('Original'), findsNothing);
     expect(find.text('Edited body'), findsOneWidget);
     expect(find.textContaining('edited'), findsOneWidget);

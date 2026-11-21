@@ -28,6 +28,7 @@ class MessageBubble extends HookConsumerWidget {
     this.threadReplyCount = 0,
     this.threadUnreadCount = 0,
     this.threadUnreadKnown = true,
+    this.replyPreview,
     this.onReply,
     this.onEdit,
     this.onOpenThread,
@@ -43,6 +44,10 @@ class MessageBubble extends HookConsumerWidget {
   final int threadReplyCount;
   final int threadUnreadCount;
   final bool threadUnreadKnown;
+
+  /// Author and text of the message this one replies to, such as
+  /// `lin: Thursday works for me.`, when that message is loaded.
+  final String? replyPreview;
   final VoidCallback? onReply;
   final VoidCallback? onEdit;
   final VoidCallback? onOpenThread;
@@ -295,7 +300,9 @@ class MessageBubble extends HookConsumerWidget {
                                   if (message.inReplyTo != null &&
                                       !isThreadReply) ...<Widget>[
                                     _MessageContextLine(
-                                      text: 'Reply',
+                                      text: replyPreview == null
+                                          ? 'Reply'
+                                          : 'Reply to $replyPreview',
                                       color: foreground,
                                     ),
                                     const SizedBox(height: 4),
@@ -494,6 +501,18 @@ class MessageBubble extends HookConsumerWidget {
 
 const double _moreButtonGap = 4;
 const double _moreButtonSlot = 32 + _moreButtonGap;
+
+/// One-line description of [message] for a reply that quotes it.
+String replyPreviewText(
+  MessageEvent message, {
+  required String? currentUserId,
+}) {
+  final author = message.sender == currentUserId
+      ? 'you'
+      : matrixUserDisplayName(message.sender);
+  final text = _displayBody(message).replaceAll(RegExp(r'\s+'), ' ').trim();
+  return '$author: $text';
+}
 
 String _displayBody(MessageEvent message) {
   final formattedBody = message.formattedBody;
