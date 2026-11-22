@@ -160,6 +160,69 @@ abstract interface class ThreadMatrixService {
   );
 }
 
+/// What the signed-in user may do to other members of a room, from the
+/// room's power levels.
+class RoomModerationRights {
+  const RoomModerationRights({
+    required this.ownLevel,
+    required this.kickLevel,
+    required this.banLevel,
+    required this.usersDefault,
+    this.encryptionLevel = 50,
+    this.userLevels = const <String, int>{},
+  });
+
+  /// Reads the snapshot returned by the bridge's `roomPowerLevels`.
+  factory RoomModerationRights.fromPowerLevelsJson(Map<String, dynamic> json) {
+    int level(Object? value, int fallback) =>
+        value is num ? value.toInt() : fallback;
+    final users = json['users'];
+    final events = json['events'];
+    final usersDefault = level(json['usersDefault'], 0);
+    return RoomModerationRights(
+      ownLevel: level(json['currentUserPowerLevel'], usersDefault),
+      kickLevel: level(json['kick'], 50),
+      banLevel: level(json['ban'], 50),
+      usersDefault: usersDefault,
+      encryptionLevel: level(
+        events is Map ? events['m.room.encryption'] : null,
+        level(json['stateDefault'], 50),
+      ),
+      userLevels: <String, int>{
+        if (users is Map)
+          for (final entry in users.entries)
+            if (entry.key is String && entry.value is num)
+              entry.key as String: (entry.value as num).toInt(),
+      },
+    );
+  }
+
+  final int ownLevel;
+  final int kickLevel;
+  final int banLevel;
+  final int usersDefault;
+
+  /// Level needed to send `m.room.encryption`, which turns encryption on.
+  final int encryptionLevel;
+  final Map<String, int> userLevels;
+
+  int levelOf(String userId) => userLevels[userId] ?? usersDefault;
+
+  bool canKick(String userId) =>
+      ownLevel >= kickLevel && ownLevel > levelOf(userId);
+
+  bool canBan(String userId) =>
+      ownLevel >= banLevel && ownLevel > levelOf(userId);
+
+  bool get canEnableEncryption => ownLevel >= encryptionLevel;
+}
+
+/// Optional power-level reads. A service without them leaves the decision
+/// to the homeserver, which refuses what the user may not do.
+abstract interface class RoomPowerLevelService {
+  Future<RoomModerationRights> roomModerationRights(String roomId);
+}
+
 /// Optional lifecycle implemented by services that can close their live
 /// sync/client without deleting the saved account session.
 abstract interface class SuspendableMatrixService {
@@ -400,6 +463,7 @@ class BridgeMatrixService
     implements
         MatrixService,
         ThreadMatrixService,
+        RoomPowerLevelService,
         SuspendableMatrixService,
         ReauthenticatingMatrixService {
   BridgeMatrixService({required String accountId}) : _accountId = accountId;
@@ -995,6 +1059,17 @@ class BridgeMatrixService
   @override
   Future<RoomDetails> roomDetails(String roomId) =>
       _requireClient.roomDetails(roomId);
+
+  @override
+  Future<RoomModerationRights> roomModerationRights(String roomId) async {
+    final json = await _requireClient.roomPowerLevels(roomId);
+    if (json == null || json.isEmpty) {
+      throw StateError('The homeserver returned no power levels.');
+    }
+    return RoomModerationRights.fromPowerLevelsJson(
+      jsonDecode(json) as Map<String, dynamic>,
+    );
+  }
 
   @override
   Future<bool> isRoomEncrypted(String roomId) =>

@@ -722,6 +722,15 @@ final roomMembersProvider = FutureProvider.family<List<String>, String>((
   return ref.watch(matrixServiceProvider).roomMembers(roomId);
 });
 
+/// What the user may do to other members of a room. Null when the service
+/// cannot read power levels.
+final roomModerationRightsProvider =
+    FutureProvider.family<RoomModerationRights?, String>((ref, roomId) {
+      final service = ref.watch(matrixServiceProvider);
+      if (service is! RoomPowerLevelService) return null;
+      return (service as RoomPowerLevelService).roomModerationRights(roomId);
+    });
+
 /// Stable identity details for a room, fetched on demand (room-info view).
 final roomDetailsProvider = FutureProvider.family<RoomDetails, String>((
   ref,

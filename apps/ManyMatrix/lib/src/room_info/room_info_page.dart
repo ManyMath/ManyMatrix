@@ -10,9 +10,9 @@ import '../matrix/matrix_display.dart';
 /// Room-info / member-list screen reachable from the chat header.
 ///
 /// Shows room encryption status plus joined members with kick/ban actions
-/// behind confirmation dialogs. The bridge exposes power-level reads and the
-/// invite/custom-event level setters, but no unban or general role editing,
-/// so those actions are absent here.
+/// behind confirmation dialogs, offered only where the user's power level
+/// allows them. The bridge has no unban or general role editing, so those
+/// actions are absent here.
 class RoomInfoPage extends HookConsumerWidget {
   const RoomInfoPage({required this.roomId, required this.roomName, super.key});
 
@@ -24,6 +24,7 @@ class RoomInfoPage extends HookConsumerWidget {
     final theme = MTheme.of(context);
     final currentUserId = ref.watch(currentUserIdProvider);
     final members = ref.watch(roomMembersProvider(roomId));
+    final rights = ref.watch(roomModerationRightsProvider(roomId));
     final leaving = useState(false);
     final leaveError = useState<Object?>(null);
 
@@ -143,10 +144,24 @@ class RoomInfoPage extends HookConsumerWidget {
               return SliverList(
                 delegate: SliverChildBuilderDelegate((context, index) {
                   final userId = userIds[index];
+                  final isSelf =
+                      currentUserId != null && userId == currentUserId;
+                  // Kick and Ban appear only for members the user outranks.
+                  // While power levels load they stay hidden; when they
+                  // cannot be read, the homeserver decides.
+                  final known = rights.valueOrNull;
+                  final unknown =
+                      rights.hasError || (rights.hasValue && known == null);
                   return _MemberTile(
                     roomId: roomId,
                     userId: userId,
-                    isSelf: currentUserId != null && userId == currentUserId,
+                    isSelf: isSelf,
+                    canKick:
+                        !isSelf &&
+                        (unknown || (known?.canKick(userId) ?? false)),
+                    canBan:
+                        !isSelf &&
+                        (unknown || (known?.canBan(userId) ?? false)),
                   );
                 }, childCount: userIds.length),
               );
@@ -333,6 +348,14 @@ class _EncryptionSectionState extends ConsumerState<_EncryptionSection> {
   }
 
   Widget _buildEncryptionStatus(bool encrypted) {
+    // Enable encryption appears only when the user may turn it on. While
+    // power levels load it stays hidden; when they cannot be read, the
+    // homeserver decides.
+    final rights = ref.watch(roomModerationRightsProvider(widget.roomId));
+    final known = rights.valueOrNull;
+    final unknown = rights.hasError || (rights.hasValue && known == null);
+    final canEnable = unknown || (known?.canEnableEncryption ?? false);
+    final forbidden = known != null && !known.canEnableEncryption;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -341,6 +364,8 @@ class _EncryptionSectionState extends ConsumerState<_EncryptionSection> {
           title: 'Encryption',
           description: encrypted
               ? 'New messages in this room are encrypted.'
+              : forbidden
+              ? 'Encryption is off for this room. You do not have permission to turn it on.'
               : 'Encryption is off for this room. Once enabled, it cannot be turned off.',
           descriptionMaxLines: 4,
           status: MBadge(
@@ -349,7 +374,7 @@ class _EncryptionSectionState extends ConsumerState<_EncryptionSection> {
                 : MBadgeVariant.outline,
             child: Text(encrypted ? 'Encrypted' : 'Off'),
           ),
-          actions: encrypted
+          actions: encrypted || !canEnable
               ? const <Widget>[]
               : <Widget>[
                   MButton(
@@ -364,7 +389,8 @@ class _EncryptionSectionState extends ConsumerState<_EncryptionSection> {
           const SizedBox(height: 12),
           MAlert(
             variant: MAlertVariant.destructive,
-            message: 'Could not enable encryption: $_enableError',
+            message:
+                'Could not enable encryption: ${matrixErrorText(_enableError!)}',
           ),
         ],
       ],
@@ -408,11 +434,15 @@ class _MemberTile extends ConsumerWidget {
     required this.roomId,
     required this.userId,
     required this.isSelf,
+    required this.canKick,
+    required this.canBan,
   });
 
   final String roomId;
   final String userId;
   final bool isSelf;
+  final bool canKick;
+  final bool canBan;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -434,7 +464,7 @@ class _MemberTile extends ConsumerWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          if (!isSelf) ...<Widget>[
+          if (canKick)
             MButton(
               variant: MButtonVariant.ghost,
               onPressed: () => _confirmModeration(
@@ -444,7 +474,8 @@ class _MemberTile extends ConsumerWidget {
               ),
               child: const Text('Kick'),
             ),
-            const SizedBox(width: 4),
+          if (canKick && canBan) const SizedBox(width: 4),
+          if (canBan)
             MButton(
               variant: MButtonVariant.destructive,
               onPressed: () => _confirmModeration(
@@ -454,7 +485,6 @@ class _MemberTile extends ConsumerWidget {
               ),
               child: const Text('Ban'),
             ),
-          ],
         ],
       ),
     );

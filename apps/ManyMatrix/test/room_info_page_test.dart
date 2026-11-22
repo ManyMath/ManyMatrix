@@ -167,6 +167,7 @@ Widget _app(
   _FakeModerationService service,
   List<String> members, {
   String? currentUserId,
+  RoomModerationRights? rights,
 }) {
   return ProviderScope(
     overrides: [
@@ -175,6 +176,10 @@ Widget _app(
       roomMembersProvider(
         '!room:example.org',
       ).overrideWith((ref) async => members),
+      if (rights != null)
+        roomModerationRightsProvider(
+          '!room:example.org',
+        ).overrideWith((ref) async => rights),
     ],
     child: const MWidgetsApp(
       debugShowCheckedModeBanner: false,
@@ -287,6 +292,37 @@ void main() {
       expect(find.widgetWithText(MButton, 'Enable encryption'), findsNothing);
     });
 
+    testWidgets('offers Enable encryption only to members who may use it', (
+      tester,
+    ) async {
+      final rights = RoomModerationRights.fromPowerLevelsJson(
+        const <String, dynamic>{
+          'currentUserPowerLevel': 0,
+          'usersDefault': 0,
+          'stateDefault': 50,
+          'events': <String, dynamic>{'m.room.encryption': 100},
+        },
+      );
+      expect(rights.encryptionLevel, 100);
+      await tester.pumpWidget(
+        _app(
+          _FakeModerationService(),
+          const ['@alice:example.org'],
+          currentUserId: '@alice:example.org',
+          rights: rights,
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Off'), findsOneWidget);
+      expect(find.widgetWithText(MButton, 'Enable encryption'), findsNothing);
+      expect(
+        find.textContaining('You do not have permission to turn it on.'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('shows an inline error when checking encryption fails', (
       tester,
     ) async {
@@ -374,6 +410,44 @@ void main() {
       // Only one Kick/Ban pair -- for bob, not alice (self).
       expect(find.widgetWithText(MButton, 'Kick'), findsOneWidget);
       expect(find.widgetWithText(MButton, 'Ban'), findsOneWidget);
+    });
+
+    testWidgets('offers kick and ban only for members the user outranks', (
+      tester,
+    ) async {
+      final rights = RoomModerationRights.fromPowerLevelsJson(
+        const <String, dynamic>{
+          'currentUserPowerLevel': 50,
+          'kick': 50,
+          'ban': 100,
+          'usersDefault': 0,
+          'users': <String, dynamic>{
+            '@alice:example.org': 50,
+            '@carol:example.org': 50,
+          },
+        },
+      );
+      await tester.pumpWidget(
+        _app(
+          _FakeModerationService(),
+          const [
+            '@alice:example.org',
+            '@bob:example.org',
+            '@carol:example.org',
+          ],
+          currentUserId: '@alice:example.org',
+          rights: rights,
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(rights.canKick('@bob:example.org'), isTrue);
+      expect(rights.canBan('@bob:example.org'), isFalse);
+      expect(rights.canKick('@carol:example.org'), isFalse);
+      // Bob can be kicked but not banned; carol, at alice's level, neither.
+      expect(find.widgetWithText(MButton, 'Kick'), findsOneWidget);
+      expect(find.widgetWithText(MButton, 'Ban'), findsNothing);
     });
 
     testWidgets('kick requires confirmation and calls the service', (
