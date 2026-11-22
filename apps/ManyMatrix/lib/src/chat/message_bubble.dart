@@ -71,8 +71,14 @@ class MessageBubble extends HookConsumerWidget {
     final showMoreButton =
         hovered.value || focusWithin.value || !mouseTracker.mouseIsConnected;
     final theme = MTheme.of(context);
-    final background = isMine ? theme.colors.primary : theme.colors.muted;
-    final foreground = isMine
+    final deleted = isDeletedMessage(message);
+    // A deleted message keeps its place but not the look of a sent one.
+    final background = isMine && !deleted
+        ? theme.colors.primary
+        : theme.colors.muted;
+    final foreground = deleted
+        ? theme.colors.mutedForeground
+        : isMine
         ? theme.colors.primaryForeground
         : theme.colors.foreground;
     final author = isMine ? 'You' : matrixUserDisplayName(message.sender);
@@ -80,7 +86,7 @@ class MessageBubble extends HookConsumerWidget {
     final body = message.msgtype == 'm.emote'
         ? '* $author $messageText'
         : messageText;
-    final kindLabel = _messageKindLabel(message.msgtype);
+    final kindLabel = deleted ? null : _messageKindLabel(message.msgtype);
     final reactionCounts = _reactionCounts(reactions);
     final readReceiptSummary = _readReceiptSummary(receipts);
     final hasMetadata = reactionCounts.isNotEmpty || readReceiptSummary != null;
@@ -105,7 +111,7 @@ class MessageBubble extends HookConsumerWidget {
               }
             : null);
     final moreActions = <_MessageAction>[
-      if (onReply != null)
+      if (onReply != null && !deleted)
         _MessageAction(
           label: 'Reply',
           icon: MIconData.message,
@@ -119,7 +125,7 @@ class MessageBubble extends HookConsumerWidget {
         ),
       if (onEdit != null)
         _MessageAction(label: 'Edit', icon: MIconData.edit, onPressed: onEdit!),
-      if (onThreadReply != null)
+      if (onThreadReply != null && !deleted)
         _MessageAction(
           label: 'Reply in thread',
           icon: MIconData.message,
@@ -142,7 +148,7 @@ class MessageBubble extends HookConsumerWidget {
         icon: MIconData.copy,
         onPressed: () => _copyEventLink(context, message.eventId),
       ),
-      if (isMine)
+      if (isMine && !deleted)
         _MessageAction(
           label: 'Delete message',
           icon: MIconData.trash,
@@ -318,6 +324,9 @@ class MessageBubble extends HookConsumerWidget {
                                     body,
                                     style: theme.typography.body.copyWith(
                                       color: foreground,
+                                      fontStyle: deleted
+                                          ? FontStyle.italic
+                                          : null,
                                     ),
                                   ),
                                 ],

@@ -463,7 +463,7 @@ void main() {
     );
   });
 
-  testWidgets('removes a successfully redacted message immediately', (
+  testWidgets('a deleted message leaves the same placeholder others see', (
     tester,
   ) async {
     final service = _FakeMatrixService(
@@ -483,7 +483,27 @@ void main() {
 
     expect(service.redactedEventIds, <String>[r'$event-1']);
     expect(find.text('Remove me'), findsNothing);
-    expect(find.text('No messages yet'), findsOneWidget);
+    expect(find.text('Message deleted'), findsOneWidget);
+    expect(find.text('Notice'), findsNothing);
+    final colors = MTheme.of(
+      tester.element(find.text('Message deleted')),
+    ).colors;
+    final bubble = tester.widget<Container>(
+      find
+          .ancestor(
+            of: find.text('Message deleted'),
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Container && widget.decoration != null,
+            ),
+          )
+          .first,
+    );
+    expect((bubble.decoration! as BoxDecoration).color, colors.muted);
+
+    await _openMessageActions(tester);
+    expect(find.text('Copy message link'), findsWidgets);
+    expect(find.text('Reply'), findsNothing);
+    expect(find.text('Delete message'), findsNothing);
   });
 
   testWidgets('switching from edit to reply clears the edit body', (

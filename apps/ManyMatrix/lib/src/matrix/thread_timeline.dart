@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:manymatrix/manymatrix.dart';
 
 import 'bridge_service.dart';
+import 'matrix_display.dart';
 import 'auth.dart';
 import 'providers.dart';
 
@@ -1332,7 +1333,7 @@ MessageEvent _deletedThreadRoot(MessageEvent root) => MessageEvent(
   eventId: root.eventId,
   roomId: root.roomId,
   sender: root.sender,
-  body: 'Message deleted',
+  body: deletedMessageText,
   msgtype: 'm.notice',
   timestamp: root.timestamp,
 );

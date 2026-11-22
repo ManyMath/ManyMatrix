@@ -20,6 +20,16 @@ bool looksLikeMatrixId(String value, {required String sigils}) {
   return colon > 1 && colon < trimmed.length - 1 && !trimmed.contains(' ');
 }
 
+/// Text of the placeholder left where a deleted message was. The core and
+/// the timelines build that placeholder as an `m.notice` with this body.
+const deletedMessageText = 'Message deleted';
+
+/// Whether [message] is the placeholder for a deleted message.
+bool isDeletedMessage(MessageEvent message) =>
+    message.msgtype == 'm.notice' &&
+    message.body == deletedMessageText &&
+    message.formattedBody == null;
+
 String matrixEventPermalink({required String roomId, required String eventId}) {
   return 'https://matrix.to/#/${Uri.encodeComponent(roomId)}/'
       '${Uri.encodeComponent(eventId)}';

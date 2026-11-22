@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:manymatrix/manymatrix.dart';
 
 import 'bridge_service.dart';
+import 'matrix_display.dart';
 import 'providers.dart';
 
 /// Immutable snapshot of one room's paginated timeline.
@@ -214,17 +215,16 @@ class RoomTimelineController
     final target = timeline.newestFirst
         .where((message) => message.eventId == eventId)
         .firstOrNull;
-    final keepThreadRoot =
-        target != null &&
-        target.threadRoot == null &&
-        timeline.threadReplyCount(eventId) > 0;
+    // The same placeholder others see, and the one history shows after a
+    // reload. Thread replies leave the thread instead.
+    final keepPlaceholder = target != null && target.threadRoot == null;
     state = AsyncData(
       timeline.copyWith(
         newestFirst: <MessageEvent>[
           for (final message in timeline.newestFirst)
             if (message.eventId != eventId)
               message
-            else if (keepThreadRoot)
+            else if (keepPlaceholder)
               _redactedRoomMessage(message),
         ],
       ),
@@ -737,7 +737,7 @@ MessageEvent _redactedRoomMessage(MessageEvent original) => MessageEvent(
   eventId: original.eventId,
   roomId: original.roomId,
   sender: original.sender,
-  body: 'Message deleted',
+  body: deletedMessageText,
   msgtype: 'm.notice',
   timestamp: original.timestamp,
   inReplyTo: original.inReplyTo,
