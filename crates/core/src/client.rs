@@ -1378,22 +1378,27 @@ impl ManyMatrixClient {
 
         let response = room.messages(options).await?;
 
+        let events: Vec<serde_json::Value> = response
+            .chunk
+            .iter()
+            .filter_map(|timeline_event| timeline_event.raw().deserialize_as_unchecked().ok())
+            .collect();
         let messages = chronological_messages_from_backward(
-            response
-                .chunk
+            events
                 .iter()
-                .filter_map(|timeline_event| {
-                    let event: serde_json::Value =
-                        timeline_event.raw().deserialize_as_unchecked().ok()?;
-                    message_event_from_json(&event, room_id)
-                })
+                .filter_map(|event| message_event_from_json(event, room_id))
                 .collect(),
         );
+        let mut reactions: Vec<ReactionEvent> = events
+            .iter()
+            .filter_map(|event| reaction_event_from_json(event, room_id))
+            .collect();
+        reactions.reverse();
 
-        let end_token = response.end;
         Ok(PaginatedMessages {
             messages,
-            end_token,
+            reactions,
+            end_token: response.end,
         })
     }
 
@@ -2937,6 +2942,26 @@ fn room_message_content_for_display(event: &serde_json::Value) -> Option<&serde_
     Some(displayed)
 }
 
+/// A reaction from a page of history. Redacted reactions have no relation
+/// left and are skipped.
+fn reaction_event_from_json(event: &serde_json::Value, room_id: &str) -> Option<ReactionEvent> {
+    if event["type"].as_str()? != "m.reaction" {
+        return None;
+    }
+    let relates_to = &event["content"]["m.relates_to"];
+    if relates_to["rel_type"].as_str()? != "m.annotation" {
+        return None;
+    }
+    Some(ReactionEvent {
+        event_id: event["event_id"].as_str()?.to_owned(),
+        room_id: room_id.to_owned(),
+        sender: event["sender"].as_str()?.to_owned(),
+        relates_to_event_id: relates_to["event_id"].as_str()?.to_owned(),
+        key: relates_to["key"].as_str()?.to_owned(),
+        timestamp: event["origin_server_ts"].as_u64().unwrap_or(0),
+    })
+}
+
 fn message_event_from_json(event: &serde_json::Value, room_id: &str) -> Option<MessageEvent> {
     let content = &event["content"];
     let relates_to = &content["m.relates_to"];
@@ -2945,9 +2970,16 @@ fn message_event_from_json(event: &serde_json::Value, room_id: &str) -> Option<M
         && replacement_content.is_object())
     .then(|| relates_to["event_id"].as_str().map(|s| s.to_owned()))
     .flatten();
+    // A deleted message keeps a placeholder; a deleted reaction or any other
+    // event leaves nothing behind.
+    let deleted_message = event["unsigned"]["redacted_because"].is_object()
+        && matches!(
+            event["type"].as_str(),
+            Some("m.room.message" | "m.room.encrypted")
+        );
     let message_content = match room_message_content_for_display(event) {
         Some(content) => content,
-        None if event["unsigned"]["redacted_because"].is_object() => {
+        None if deleted_message => {
             return Some(MessageEvent {
                 event_id: event["event_id"].as_str()?.to_owned(),
                 room_id: room_id.to_owned(),
@@ -3911,6 +3943,57 @@ mod tests {
         );
         assert_eq!(messages[2].replaces_event_id.as_deref(), Some("$original"));
         assert_eq!(messages[2].body, "edited");
+    }
+
+    #[test]
+    fn only_deleted_messages_leave_a_placeholder() {
+        let deleted = |kind: &str| {
+            serde_json::json!({
+                "type": kind,
+                "event_id": "$gone",
+                "sender": "@bob:example.org",
+                "origin_server_ts": 5,
+                "content": {},
+                "unsigned": {"redacted_because": {"type": "m.room.redaction"}}
+            })
+        };
+        let room = "!room:example.org";
+        let message = message_event_from_json(&deleted("m.room.message"), room).unwrap();
+        assert_eq!(message.body, "Message deleted");
+        assert!(message_event_from_json(&deleted("m.room.encrypted"), room).is_some());
+        assert!(message_event_from_json(&deleted("m.reaction"), room).is_none());
+        assert!(message_event_from_json(&deleted("m.room.topic"), room).is_none());
+    }
+
+    #[test]
+    fn history_reactions_skip_redacted_and_other_relations() {
+        let reaction = serde_json::json!({
+            "type": "m.reaction",
+            "event_id": "$reaction",
+            "sender": "@bob:example.org",
+            "origin_server_ts": 7,
+            "content": {"m.relates_to": {"rel_type": "m.annotation", "event_id": "$message", "key": "+1"}}
+        });
+        let parsed = reaction_event_from_json(&reaction, "!room:example.org").unwrap();
+        assert_eq!(parsed.relates_to_event_id, "$message");
+        assert_eq!(parsed.key, "+1");
+        assert_eq!(parsed.sender, "@bob:example.org");
+        assert_eq!(parsed.room_id, "!room:example.org");
+
+        let redacted = serde_json::json!({
+            "type": "m.reaction",
+            "event_id": "$gone",
+            "sender": "@bob:example.org",
+            "origin_server_ts": 8,
+            "content": {},
+            "unsigned": {"redacted_because": {"type": "m.room.redaction"}}
+        });
+        assert!(reaction_event_from_json(&redacted, "!room:example.org").is_none());
+        let message = serde_json::json!({
+            "type": "m.room.message", "event_id": "$m", "sender": "@bob:example.org",
+            "origin_server_ts": 9, "content": {"msgtype": "m.text", "body": "hi"}
+        });
+        assert!(reaction_event_from_json(&message, "!room:example.org").is_none());
     }
 
     #[test]

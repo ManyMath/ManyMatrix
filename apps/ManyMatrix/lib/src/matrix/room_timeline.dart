@@ -156,6 +156,7 @@ class RoomTimelineController
     if (generation != _generation) {
       return const RoomTimeline(newestFirst: <MessageEvent>[]);
     }
+    _rememberReactions(page.reactions);
     // getMessages returns oldest -> newest; the UI wants newest at index 0.
     final pendingAtSnapshot = List<MessageEvent>.from(_pendingLive);
     _pendingLive.clear();
@@ -209,6 +210,21 @@ class RoomTimelineController
     state = AsyncData(timeline.copyWith(newestFirst: next));
   }
 
+  /// Shows a reaction the user just sent; the synced copy is deduplicated by
+  /// event ID.
+  void addLocalReaction(ReactionEvent reaction) => _applyReaction(reaction);
+
+  /// Hides a reaction the user just removed, before the redaction syncs.
+  void removeLocalReaction(String reactionEventId) {
+    _pendingRedactions.add(reactionEventId);
+    if (!_forgetReaction(reactionEventId)) return;
+    final timeline = state.valueOrNull;
+    if (timeline == null || _readyGeneration != _generation) return;
+    state = AsyncData(
+      timeline.copyWith(reactionsByEventId: _reactionSnapshot()),
+    );
+  }
+
   void removeLocal(String eventId) {
     final timeline = state.valueOrNull;
     if (timeline == null || _readyGeneration != _generation) return;
@@ -242,6 +258,7 @@ class RoomTimelineController
     if (redactedTarget != null) {
       _pendingRedactions.add(redactedTarget);
       _pendingReplacements.remove(redactedTarget);
+      final reactionRemoved = _forgetReaction(redactedTarget);
       state = AsyncData(
         timeline.copyWith(
           newestFirst: <MessageEvent>[
@@ -251,6 +268,7 @@ class RoomTimelineController
               else if (message.threadRoot == null)
                 _redactedRoomMessage(message),
           ],
+          reactionsByEventId: reactionRemoved ? _reactionSnapshot() : null,
         ),
       );
       return;
@@ -315,6 +333,7 @@ class RoomTimelineController
         final current = state.valueOrNull ?? timeline;
         if (!current.loadingOlder || current.endToken != requestToken) return;
 
+        _rememberReactions(page.reactions);
         final merged = _mergeChronologicalPage(
           current.newestFirst,
           page.messages,
@@ -353,14 +372,47 @@ class RoomTimelineController
     }
   }
 
-  void _applyReaction(ReactionEvent event) {
+  /// Records reactions from a page of history. A reaction already known, or
+  /// one deleted since, is skipped.
+  void _rememberReactions(Iterable<ReactionEvent> reactions) {
+    for (final reaction in reactions) {
+      _storeReaction(reaction);
+    }
+  }
+
+  bool _storeReaction(ReactionEvent event) {
+    if (_pendingRedactions.contains(event.eventId)) return false;
     final existing =
         _reactionsByEventId[event.relatesToEventId] ?? const <ReactionEvent>[];
-    if (existing.any((reaction) => reaction.eventId == event.eventId)) return;
+    if (existing.any((reaction) => reaction.eventId == event.eventId)) {
+      return false;
+    }
     _reactionsByEventId[event.relatesToEventId] = <ReactionEvent>[
       ...existing,
       event,
     ];
+    return true;
+  }
+
+  /// Drops a deleted reaction. Returns whether one was shown.
+  bool _forgetReaction(String reactionEventId) {
+    for (final entry in _reactionsByEventId.entries.toList()) {
+      final kept = entry.value
+          .where((reaction) => reaction.eventId != reactionEventId)
+          .toList();
+      if (kept.length == entry.value.length) continue;
+      if (kept.isEmpty) {
+        _reactionsByEventId.remove(entry.key);
+      } else {
+        _reactionsByEventId[entry.key] = kept;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  void _applyReaction(ReactionEvent event) {
+    if (!_storeReaction(event)) return;
     final timeline = state.valueOrNull;
     if (timeline == null || _readyGeneration != _generation) return;
     state = AsyncData(

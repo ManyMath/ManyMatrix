@@ -213,6 +213,11 @@ pub struct PaginatedMessages {
     /// not included, so a page can be shorter than requested, or empty, while
     /// `end_token` still points further back.
     pub messages: Vec<MessageEvent>,
+    /// Reactions (`m.annotation`) found in the same page, oldest first, so a
+    /// timeline loaded from history shows them as well as live ones.
+    /// Redacted reactions are left out.
+    #[serde(default)]
+    pub reactions: Vec<ReactionEvent>,
     pub end_token: Option<String>,
 }
 

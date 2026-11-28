@@ -394,7 +394,28 @@ void main() {
       };
       final paginated = PaginatedMessages.fromJson(json);
       expect(paginated.messages, isEmpty);
+      expect(paginated.reactions, isEmpty);
       expect(paginated.endToken, isNull);
+    });
+
+    test('fromJson reads the reactions of the page', () {
+      final paginated = PaginatedMessages.fromJson({
+        'messages': <dynamic>[],
+        'reactions': [
+          {
+            'event_id': '\$r1',
+            'room_id': '!r:m.org',
+            'sender': '@b:m.org',
+            'relates_to_event_id': '\$e1',
+            'key': '+1',
+            'timestamp': 300,
+          },
+        ],
+        'end_token': null,
+      });
+      expect(paginated.reactions.single.relatesToEventId, '\$e1');
+      expect(paginated.reactions.single.key, '+1');
+      expect(paginated.toJson()['reactions'], hasLength(1));
     });
 
     test('toJson round-trip', () {

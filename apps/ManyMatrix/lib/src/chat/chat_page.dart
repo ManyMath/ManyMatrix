@@ -19,6 +19,7 @@ import '../room_info/room_info_page.dart';
 import 'attachment_io.dart';
 import 'invite_dialog.dart';
 import 'message_bubble.dart';
+import 'reactions.dart';
 
 const double _timelineMaxWidth = 920;
 const EdgeInsets _timelinePadding = EdgeInsets.fromLTRB(20, 12, 20, 12);
@@ -87,6 +88,7 @@ class ChatView extends HookConsumerWidget {
     final timeline = ref.watch(roomTimelineProvider(roomId));
     final timelineData = timeline.valueOrNull;
     final currentUserId = ref.watch(currentUserIdProvider);
+    final reactionsEnabled = canSendReactions(ref);
     final scrollController = useScrollController();
     final composeTarget = useState<_ComposeTarget?>(null);
     final selectedThread = useState<ThreadKey?>(null);
@@ -471,6 +473,20 @@ class ChatView extends HookConsumerWidget {
                                       currentUserId: currentUserId,
                                     ),
                               reactions: data.reactionsFor(message.eventId),
+                              ownReactionKeys: ownReactionKeys(
+                                data.reactionsFor(message.eventId),
+                                currentUserId,
+                              ),
+                              onToggleReaction:
+                                  reactionsEnabled && currentUserId != null
+                                  ? (key) => toggleReaction(
+                                      context,
+                                      ref,
+                                      message: message,
+                                      key: key,
+                                      currentUserId: currentUserId,
+                                    )
+                                  : null,
                               receipts: isMine
                                   ? data
                                         .receiptsFor(message.eventId)
@@ -574,6 +590,7 @@ class _ThreadPanel extends ConsumerWidget {
     final theme = MTheme.of(context);
     final key = ThreadKey(roomId: roomId, rootEventId: rootId);
     final remote = ref.watch(threadTimelineProvider(key));
+    final reactionsEnabled = canSendReactions(ref);
     final messages = _mergeThreadPanelMessages(
       rootId: rootId,
       loadedTimeline: timeline,
@@ -740,6 +757,21 @@ class _ThreadPanel extends ConsumerWidget {
                                 reactions:
                                     timeline?.reactionsFor(message.eventId) ??
                                     const <ReactionEvent>[],
+                                ownReactionKeys: ownReactionKeys(
+                                  timeline?.reactionsFor(message.eventId) ??
+                                      const <ReactionEvent>[],
+                                  currentUserId,
+                                ),
+                                onToggleReaction:
+                                    reactionsEnabled && currentUserId != null
+                                    ? (key) => toggleReaction(
+                                        context,
+                                        ref,
+                                        message: message,
+                                        key: key,
+                                        currentUserId: currentUserId!,
+                                      )
+                                    : null,
                                 receipts: isMine
                                     ? (timeline?.receiptsFor(message.eventId) ??
                                               const <ReceiptEvent>[])

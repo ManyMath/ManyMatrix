@@ -403,6 +403,48 @@ void main() {
     },
   );
 
+  test('reactions load with history and leave when deleted', () async {
+    final initial = Completer<PaginatedMessages>();
+    final service = _FakeMatrixService(initialPage: initial);
+    final container = _container(service);
+    addTearDown(container.dispose);
+    final provider = roomTimelineProvider(_roomId);
+    final subscription = container.listen(provider, (_, __) {});
+    addTearDown(subscription.close);
+
+    initial.complete(
+      PaginatedMessages(
+        messages: <MessageEvent>[_message('event-1')],
+        reactions: <ReactionEvent>[
+          _reaction('reaction-1', relatesToEventId: 'event-1'),
+          _reaction('reaction-2', relatesToEventId: 'event-1'),
+        ],
+      ),
+    );
+    await container.read(provider.future);
+    expect(
+      container.read(provider).value!.reactionsFor('event-1'),
+      hasLength(2),
+    );
+
+    service.emit(
+      MessageEvent(
+        eventId: 'redaction-1',
+        roomId: _roomId,
+        sender: '@bob:example.org',
+        body: '',
+        msgtype: 'm.redaction',
+        timestamp: 1,
+        redactsEventId: 'reaction-1',
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+
+    final timeline = container.read(provider).value!;
+    expect(timeline.reactionsFor('event-1').single.eventId, 'reaction-2');
+    expect(timeline.mainNewestFirst.single.eventId, 'event-1');
+  });
+
   test('reaction and receipt callbacks attach metadata to messages', () async {
     final service = _FakeMatrixService(
       initialMessages: <MessageEvent>[_message('event-1')],

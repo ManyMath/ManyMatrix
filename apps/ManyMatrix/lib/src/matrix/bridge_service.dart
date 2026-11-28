@@ -223,6 +223,14 @@ abstract interface class RoomPowerLevelService {
   Future<RoomModerationRights> roomModerationRights(String roomId);
 }
 
+/// Optional reaction sending. Without it the app shows reactions but does
+/// not offer to add them.
+abstract interface class ReactionMatrixService {
+  /// Sends [key] as a reaction to [eventId] and returns the reaction's
+  /// event ID, which removing the reaction later redacts.
+  Future<String> sendReaction(String roomId, String eventId, String key);
+}
+
 /// Optional lifecycle implemented by services that can close their live
 /// sync/client without deleting the saved account session.
 abstract interface class SuspendableMatrixService {
@@ -464,6 +472,7 @@ class BridgeMatrixService
         MatrixService,
         ThreadMatrixService,
         RoomPowerLevelService,
+        ReactionMatrixService,
         SuspendableMatrixService,
         ReauthenticatingMatrixService {
   BridgeMatrixService({required String accountId}) : _accountId = accountId;
@@ -1090,6 +1099,10 @@ class BridgeMatrixService
   @override
   Future<void> redact(String roomId, String eventId, {String? reason}) =>
       _requireClient.redact(roomId, eventId, reason: reason);
+
+  @override
+  Future<String> sendReaction(String roomId, String eventId, String key) =>
+      _requireClient.sendReaction(roomId, eventId, key);
 
   @override
   Future<void> suspend() => _drainCurrentClient();

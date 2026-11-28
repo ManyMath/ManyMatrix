@@ -9,6 +9,7 @@ import 'package:manyui/manyui.dart';
 import 'package:manymatrix/manymatrix.dart';
 
 import '../matrix/matrix_display.dart';
+import 'reactions.dart';
 import '../matrix/providers.dart';
 import '../matrix/room_timeline.dart';
 import 'attachment_io.dart';
@@ -29,6 +30,8 @@ class MessageBubble extends HookConsumerWidget {
     this.threadUnreadCount = 0,
     this.threadUnreadKnown = true,
     this.replyPreview,
+    this.ownReactionKeys = const <String>{},
+    this.onToggleReaction,
     this.onReply,
     this.onEdit,
     this.onOpenThread,
@@ -48,6 +51,13 @@ class MessageBubble extends HookConsumerWidget {
   /// Author and text of the message this one replies to, such as
   /// `lin: Thursday works for me.`, when that message is loaded.
   final String? replyPreview;
+
+  /// Reaction keys the user has already used on this message.
+  final Set<String> ownReactionKeys;
+
+  /// Adds the user's reaction with the given key, or removes it if the user
+  /// already reacted with it. Null where reactions cannot be sent.
+  final ValueChanged<String>? onToggleReaction;
   final VoidCallback? onReply;
   final VoidCallback? onEdit;
   final VoidCallback? onOpenThread;
@@ -116,6 +126,12 @@ class MessageBubble extends HookConsumerWidget {
           label: 'Reply',
           icon: MIconData.message,
           onPressed: onReply!,
+        ),
+      if (onToggleReaction != null && !deleted)
+        _MessageAction(
+          label: 'React',
+          icon: MIconData.plus,
+          onPressed: () => _pickReaction(context),
         ),
       if (downloadAttachment != null)
         _MessageAction(
@@ -354,6 +370,10 @@ class MessageBubble extends HookConsumerWidget {
                                 _ReactionCountChip(
                                   reactionKey: entry.key,
                                   count: entry.value,
+                                  mine: ownReactionKeys.contains(entry.key),
+                                  onPressed: onToggleReaction == null
+                                      ? null
+                                      : () => onToggleReaction!(entry.key),
                                 ),
                               if (readReceiptSummary != null)
                                 Text(
@@ -395,6 +415,11 @@ class MessageBubble extends HookConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _pickReaction(BuildContext context) async {
+    final key = await showReactionPicker(context, ownKeys: ownReactionKeys);
+    if (key != null) onToggleReaction?.call(key);
   }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
@@ -627,14 +652,43 @@ class _MessageContextLine extends StatelessWidget {
 }
 
 class _ReactionCountChip extends StatelessWidget {
-  const _ReactionCountChip({required this.reactionKey, required this.count});
+  const _ReactionCountChip({
+    required this.reactionKey,
+    required this.count,
+    required this.mine,
+    this.onPressed,
+  });
 
   final String reactionKey;
   final int count;
+  final bool mine;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
     final theme = MTheme.of(context);
+    if (onPressed != null) {
+      final people = count == 1 ? '1 person' : '$count people';
+      return Semantics(
+        selected: mine,
+        child: MButton(
+          variant: mine ? MButtonVariant.secondary : MButtonVariant.outline,
+          size: MButtonSize.xs,
+          semanticLabel: mine
+              ? '$reactionKey from $people including you. Remove your reaction'
+              : '$reactionKey from $people. Add your reaction',
+          onPressed: onPressed,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 160),
+            child: Text(
+              '$reactionKey $count',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
+      );
+    }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(

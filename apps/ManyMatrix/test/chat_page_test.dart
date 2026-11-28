@@ -506,6 +506,66 @@ void main() {
     expect(find.text('Delete message'), findsNothing);
   });
 
+  testWidgets('React adds the chosen reaction and the chip removes it', (
+    tester,
+  ) async {
+    final service = _FakeMatrixService(
+      initialMessages: <MessageEvent>[
+        _message(r'$event-1', sender: '@bob:example.org', body: 'Lunch?'),
+      ],
+    );
+
+    await _pumpChat(tester, service);
+    await _openMessageActions(tester);
+    await tester.tap(find.text('React'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('React with 👍'));
+    await tester.pumpAndSettle();
+
+    expect(service.sentReactions, [(eventId: r'$event-1', key: '👍')]);
+    final chip = find.bySemanticsLabel(
+      '👍 from 1 person including you. Remove your reaction',
+    );
+    expect(chip, findsOneWidget);
+
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+
+    expect(service.redactedEventIds, <String>[r'$reaction-1']);
+    expect(find.text('👍 1'), findsNothing);
+  });
+
+  testWidgets("tapping someone else's reaction adds the same one", (
+    tester,
+  ) async {
+    final service = _FakeMatrixService(
+      initialMessages: <MessageEvent>[
+        _message(r'$event-1', sender: '@bob:example.org', body: 'Lunch?'),
+      ],
+    );
+
+    await _pumpChat(tester, service);
+    service.emitReaction(
+      ReactionEvent(
+        eventId: r'$bob-reaction',
+        roomId: _roomId,
+        sender: '@bob:example.org',
+        relatesToEventId: r'$event-1',
+        key: '🎉',
+        timestamp: 1,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.bySemanticsLabel('🎉 from 1 person. Add your reaction'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(service.sentReactions, [(eventId: r'$event-1', key: '🎉')]);
+    expect(find.text('🎉 2'), findsOneWidget);
+  });
+
   testWidgets('switching from edit to reply clears the edit body', (
     tester,
   ) async {
@@ -1016,7 +1076,7 @@ ReceiptEvent _receipt(String eventId, String userId, String? threadId) =>
       timestamp: 1700000000100,
     );
 
-class _FakeMatrixService implements MatrixService {
+class _FakeMatrixService implements MatrixService, ReactionMatrixService {
   _FakeMatrixService({
     required this.initialMessages,
     this.olderMessages = const <MessageEvent>[],
@@ -1036,6 +1096,8 @@ class _FakeMatrixService implements MatrixService {
   final List<_ThreadCall> threadCalls = <_ThreadCall>[];
   final List<_UploadCall> uploadCalls = <_UploadCall>[];
   final List<String> redactedEventIds = <String>[];
+  final List<({String eventId, String key})> sentReactions =
+      <({String eventId, String key})>[];
 
   final _messages = StreamController<MessageEvent>.broadcast();
   final _reactions = StreamController<ReactionEvent>.broadcast();
@@ -1043,6 +1105,13 @@ class _FakeMatrixService implements MatrixService {
 
   void emitMessage(MessageEvent event) => _messages.add(event);
   void emitReceipt(ReceiptEvent event) => _receipts.add(event);
+  void emitReaction(ReactionEvent event) => _reactions.add(event);
+
+  @override
+  Future<String> sendReaction(String roomId, String eventId, String key) async {
+    sentReactions.add((eventId: eventId, key: key));
+    return '\$reaction-${sentReactions.length}';
+  }
 
   @override
   Stream<MessageEvent> get messageEvents => _messages.stream;
