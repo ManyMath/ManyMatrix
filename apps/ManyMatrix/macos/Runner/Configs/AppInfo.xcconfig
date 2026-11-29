@@ -11,4 +11,4 @@ PRODUCT_NAME = manymatrix
 PRODUCT_BUNDLE_IDENTIFIER = com.manymatrix.manymatrix
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 com.manymatrix. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 ManyMath LLC. All rights reserved.

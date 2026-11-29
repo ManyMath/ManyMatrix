@@ -200,6 +200,30 @@ async fn login_and_sync(kind: ServerKind) -> Result<()> {
 
 test_harness::e2e_test!(login_and_sync);
 
+/// Other clients list a ManyMatrix session under the app's name.
+async fn login_names_the_session_after_the_app(kind: ServerKind) -> Result<()> {
+    let server = TestHomeserver::start(kind).await?;
+    let run_result: Result<()> = async {
+        let user = server.register_user("device_name", "password1").await?;
+        let store_dir = tempfile::tempdir()?;
+        let client = ManyMatrixClient::new(server.base_url(), store_dir.path()).await?;
+        client.login(&user.localpart, "password1").await?;
+
+        let device_id = client.inner().device_id().expect("device after login");
+        let devices = client.inner().devices().await?.devices;
+        let device = devices
+            .iter()
+            .find(|device| device.device_id == device_id)
+            .expect("the new session is listed");
+        assert_eq!(device.display_name.as_deref(), Some("ManyMatrix"));
+        Ok(())
+    }
+    .await;
+    server.finish(run_result).await
+}
+
+test_harness::e2e_test!(login_names_the_session_after_the_app);
+
 /// Server version/capability data is exposed as structured values after login.
 async fn server_capability_data_is_serializable(kind: ServerKind) -> Result<()> {
     let server = TestHomeserver::start(kind).await?;

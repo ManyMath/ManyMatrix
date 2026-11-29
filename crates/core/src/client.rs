@@ -71,6 +71,8 @@ const BACKGROUND_SYNC_CANCEL_POLL_INTERVAL: Duration = Duration::from_millis(50)
 const SYNC_ONCE_DEADLINE_GRACE: Duration = Duration::from_secs(5);
 const MAX_MEDIA_DOWNLOAD_BYTES: usize = 25 * 1024 * 1024;
 const THREAD_INDEX_CONCURRENCY: usize = 8;
+/// The session name other clients show in their device lists.
+const DEVICE_DISPLAY_NAME: &str = "ManyMatrix";
 const ROOM_PREVIEW_HISTORY_CONCURRENCY: usize = 8;
 const ROOM_PREVIEW_HISTORY_LIMIT: u32 = 20;
 
@@ -635,7 +637,7 @@ impl ManyMatrixClient {
             .client
             .matrix_auth()
             .login_username(username, password)
-            .initial_device_display_name("matrix-rust-client")
+            .initial_device_display_name(DEVICE_DISPLAY_NAME)
             .request_refresh_token();
         if let Some(device_id) = device_id {
             login = login.device_id(device_id);
