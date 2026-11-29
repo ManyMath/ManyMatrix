@@ -231,6 +231,19 @@ abstract interface class ReactionMatrixService {
   Future<String> sendReaction(String roomId, String eventId, String key);
 }
 
+/// Optional sync health: whether the background sync is retrying after a
+/// network or server failure. A failure it gives up on arrives as a
+/// [SessionProblem] instead.
+abstract interface class SyncHealthService {
+  bool get reconnecting;
+  Stream<bool> get reconnectingChanges;
+}
+
+/// Whether a sync status report means the loop is retrying. Every other
+/// report, including the loop stopping, means it is not.
+bool syncStatusMeansReconnecting(Map<String, dynamic> status) =>
+    status['state'] == 'reconnecting';
+
 /// Optional lifecycle implemented by services that can close their live
 /// sync/client without deleting the saved account session.
 abstract interface class SuspendableMatrixService {
@@ -472,6 +485,7 @@ class BridgeMatrixService
         MatrixService,
         ThreadMatrixService,
         RoomPowerLevelService,
+        SyncHealthService,
         ReactionMatrixService,
         SuspendableMatrixService,
         ReauthenticatingMatrixService {
@@ -496,6 +510,8 @@ class BridgeMatrixService
   final _rawReactions = StreamController<String>.broadcast();
   final _rawReceipts = StreamController<String>.broadcast();
   final _sessionProblems = StreamController<SessionProblem>.broadcast();
+  final _reconnectingChanges = StreamController<bool>.broadcast();
+  bool _reconnecting = false;
   late final Stream<MessageEvent> _messageEvents = messageEventStream(
     _rawMessages.stream,
   ).asBroadcastStream();
@@ -520,6 +536,18 @@ class BridgeMatrixService
 
   @override
   String? get currentUserId => _userId;
+
+  @override
+  bool get reconnecting => _reconnecting;
+
+  @override
+  Stream<bool> get reconnectingChanges => _reconnectingChanges.stream;
+
+  void _setReconnecting(bool value) {
+    if (_reconnecting == value) return;
+    _reconnecting = value;
+    if (!_reconnectingChanges.isClosed) _reconnectingChanges.add(value);
+  }
 
   @override
   String? get currentDeviceId => _deviceId;
@@ -549,6 +577,7 @@ class BridgeMatrixService
 
   Future<void> _drainCurrentClient() async {
     _userId = null;
+    _setReconnecting(false);
     _sessionWrites.close();
     final client = _clientSlot.take();
     // Web close detaches callbacks synchronously before its first await. Start
@@ -638,6 +667,7 @@ class BridgeMatrixService
     if (!_sessionWrites.accepts(generation)) return;
     final decoded = jsonDecode(json);
     if (decoded is! Map<String, dynamic>) return;
+    _setReconnecting(syncStatusMeansReconnecting(decoded));
     if (decoded['ok'] == true) {
       final client = _client;
       if (client != null && _sessionWrites.accepts(generation)) {
@@ -1120,6 +1150,7 @@ class BridgeMatrixService
       await _rawReactions.close();
       await _rawReceipts.close();
       await _sessionProblems.close();
+      await _reconnectingChanges.close();
     }());
   }
 }

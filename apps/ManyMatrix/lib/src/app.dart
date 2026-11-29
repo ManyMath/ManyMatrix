@@ -25,7 +25,70 @@ class ManyMatrixApp extends ConsumerWidget {
       darkTheme: manyMatrixDarkTheme(),
       themeMode: mode,
       debugShowCheckedModeBanner: false,
+      builder: (context, child) =>
+          ReconnectingLine(child: child ?? const SizedBox.shrink()),
       home: const AuthGate(),
+    );
+  }
+}
+
+/// A line across the top of the app while sync is retrying after losing the
+/// connection. It goes away once sync gets through again.
+class ReconnectingLine extends ConsumerWidget {
+  const ReconnectingLine({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final signedIn = ref.watch(authControllerProvider) is AuthAuthenticated;
+    final reconnecting =
+        signedIn && (ref.watch(syncReconnectingProvider).valueOrNull ?? false);
+    final theme = MTheme.of(context);
+    // The child keeps its place in the tree whether or not the line shows,
+    // so nothing under it is rebuilt from scratch when the line comes and
+    // goes.
+    return Column(
+      children: <Widget>[
+        if (!reconnecting)
+          const SizedBox.shrink()
+        else
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: theme.colors.muted,
+              border: Border(bottom: BorderSide(color: theme.colors.border)),
+            ),
+            child: SafeArea(
+              bottom: false,
+              child: SizedBox(
+                width: double.infinity,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      'Reconnecting...',
+                      textAlign: TextAlign.center,
+                      style: theme.typography.caption.copyWith(
+                        color: theme.colors.mutedForeground,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        Expanded(
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: reconnecting,
+            child: child,
+          ),
+        ),
+      ],
     );
   }
 }

@@ -6,6 +6,7 @@ mod types;
 #[cfg(not(target_family = "wasm"))]
 pub use client::ClientOptions;
 pub use client::ManyMatrixClient;
+pub use client::SyncHealth;
 pub use error::Error;
 pub use session::StoredSession;
 pub use types::{

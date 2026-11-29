@@ -715,6 +715,18 @@ final roomInvitesProvider =
     );
 
 /// Joined member user IDs for a room, fetched on demand (room-info view).
+/// Whether the background sync is retrying after losing the connection.
+final syncReconnectingProvider = StreamProvider<bool>((ref) async* {
+  final service = ref.watch(matrixServiceProvider);
+  if (service is! SyncHealthService) {
+    yield false;
+    return;
+  }
+  final health = service as SyncHealthService;
+  yield health.reconnecting;
+  yield* health.reconnectingChanges;
+});
+
 final roomMembersProvider = FutureProvider.family<List<String>, String>((
   ref,
   roomId,

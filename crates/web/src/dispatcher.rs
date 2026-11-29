@@ -476,7 +476,20 @@ pub async fn dispatch(method: &str, args_json: &str) -> Result<serde_json::Value
             SYNC_CANCEL.with(|cell| *cell.borrow_mut() = Some(cancel.clone()));
             SYNC_RUNNING.store(true, Ordering::Relaxed);
             wasm_bindgen_futures::spawn_local(async move {
-                let status = match client.sync_until_cancelled(cancel).await {
+                let report_health = move |health: manymatrix_core::SyncHealth| {
+                    if SYNC_GENERATION.load(Ordering::Relaxed) != generation {
+                        return;
+                    }
+                    let state = match health {
+                        manymatrix_core::SyncHealth::Reconnecting => "reconnecting",
+                        manymatrix_core::SyncHealth::Connected => "running",
+                    };
+                    emit_event("sync_status", &sync_status_json(state, true, None));
+                };
+                let status = match client
+                    .sync_until_cancelled_reporting(cancel, report_health)
+                    .await
+                {
                     Ok(()) => sync_status_json("exited", true, None),
                     Err(e) => {
                         tracing::error!("sync loop exited: {}", e);

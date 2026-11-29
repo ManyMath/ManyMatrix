@@ -77,6 +77,15 @@ fn sync_status_json(state: &str, ok: bool, error: Option<String>) -> serde_json:
     status
 }
 
+/// Status for a running loop: `reconnecting` while failed rounds are being
+/// retried, `running` once a round succeeds again.
+fn sync_health_json(health: manymatrix_core::SyncHealth) -> serde_json::Value {
+    match health {
+        manymatrix_core::SyncHealth::Reconnecting => sync_status_json("reconnecting", true, None),
+        manymatrix_core::SyncHealth::Connected => sync_status_json("running", true, None),
+    }
+}
+
 fn failed_sync_status_json(error: &manymatrix_core::Error) -> serde_json::Value {
     let mut status = sync_status_json("exited", false, Some(error.to_string()));
     status["errorKind"] = serde_json::Value::String(error.ffi_kind().to_string());
@@ -329,7 +338,9 @@ pub unsafe extern "C" fn manymatrix_sync_forever_with_status(
     let cancelled = ffi_client.sync_cancel.clone();
     let thread = std::thread::spawn(move || {
         send_sync_status(callback, sync_status_json("running", true, None));
-        let result = RUNTIME.block_on(client.sync_until_cancelled(cancelled));
+        let result = RUNTIME.block_on(client.sync_until_cancelled_reporting(cancelled, |health| {
+            send_sync_status(callback, sync_health_json(health));
+        }));
         let status = match result {
             Ok(()) => sync_status_json("exited", true, None),
             Err(error) => failed_sync_status_json(&error),
@@ -483,7 +494,9 @@ pub unsafe extern "C" fn manymatrix_is_room_encrypted(
 
 #[cfg(test)]
 mod tests {
-    use super::{failed_sync_status_json, manymatrix_new_with_custom_ca, sync_status_json};
+    use super::{
+        failed_sync_status_json, manymatrix_new_with_custom_ca, sync_health_json, sync_status_json,
+    };
     use crate::ffi_free_result;
     use std::ffi::{CStr, CString};
 
@@ -494,6 +507,16 @@ mod tests {
         assert_eq!(status["state"], "running");
         assert_eq!(status["ok"], true);
         assert!(status.get("error").is_none());
+    }
+
+    #[test]
+    fn sync_health_reports_reconnecting_then_running() {
+        let reconnecting = sync_health_json(manymatrix_core::SyncHealth::Reconnecting);
+        assert_eq!(reconnecting["state"], "reconnecting");
+        assert_eq!(reconnecting["ok"], true);
+        let connected = sync_health_json(manymatrix_core::SyncHealth::Connected);
+        assert_eq!(connected["state"], "running");
+        assert_eq!(connected["ok"], true);
     }
 
     #[test]

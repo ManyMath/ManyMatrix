@@ -269,6 +269,22 @@ Widget _app(FakeMatrixService service) {
   );
 }
 
+class _FlakyMatrixService extends FakeMatrixService
+    implements SyncHealthService {
+  final _changes = StreamController<bool>.broadcast();
+
+  @override
+  bool reconnecting = false;
+
+  @override
+  Stream<bool> get reconnectingChanges => _changes.stream;
+
+  void setReconnecting(bool value) {
+    reconnecting = value;
+    _changes.add(value);
+  }
+}
+
 Future<void> _enterField(WidgetTester tester, Finder field, String text) async {
   final editable = find.descendant(
     of: field,
@@ -672,6 +688,66 @@ void main() {
 
       expect(service.declinedRooms, <String>['!invite:example.org']);
     });
+  });
+
+  group('reconnecting line', () {
+    testWidgets('shows only while sync retries and keeps open routes', (
+      tester,
+    ) async {
+      final service = _FlakyMatrixService();
+      const account = SavedAccount(
+        id: 'test-account',
+        label: '@alice:example.org',
+        homeserverUrl: 'https://example.org',
+        userId: '@alice:example.org',
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            accountsLoaderProvider.overrideWith((ref) async {}),
+            accountsProvider.overrideWith(
+              (ref) => const <SavedAccount>[account],
+            ),
+            activeAccountIdProvider.overrideWith((ref) => account.id),
+            matrixServiceProvider.overrideWithValue(service),
+          ],
+          child: MWidgetsApp(
+            debugShowCheckedModeBanner: false,
+            builder: (context, child) => ReconnectingLine(child: child!),
+            home: const AuthGate(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Reconnecting...'), findsNothing);
+
+      await tester.tap(find.text('Join room').first);
+      await tester.pumpAndSettle();
+      expect(_fieldLabeled('Room ID or alias'), findsOneWidget);
+
+      service.setReconnecting(true);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Reconnecting...'), findsOneWidget);
+      expect(_fieldLabeled('Room ID or alias'), findsOneWidget);
+
+      service.setReconnecting(false);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Reconnecting...'), findsNothing);
+      expect(_fieldLabeled('Room ID or alias'), findsOneWidget);
+    });
+  });
+
+  test('only a reconnecting report counts as retrying', () {
+    expect(syncStatusMeansReconnecting({'state': 'reconnecting'}), isTrue);
+    expect(syncStatusMeansReconnecting({'state': 'running'}), isFalse);
+    expect(
+      syncStatusMeansReconnecting({'state': 'exited', 'ok': false}),
+      isFalse,
+    );
   });
 
   group('room workspace', () {

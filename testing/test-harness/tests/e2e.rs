@@ -224,6 +224,118 @@ async fn login_names_the_session_after_the_app(kind: ServerKind) -> Result<()> {
 
 test_harness::e2e_test!(login_names_the_session_after_the_app);
 
+/// A TCP relay to the homeserver that can drop every connection, current and
+/// new, to stand in for a network outage.
+struct FlakyRelay {
+    url: String,
+    up: tokio::sync::watch::Sender<bool>,
+    task: tokio::task::JoinHandle<()>,
+}
+
+impl FlakyRelay {
+    async fn start(target: &str) -> Result<Self> {
+        let target = target
+            .trim_end_matches('/')
+            .rsplit("://")
+            .next()
+            .expect("homeserver URL has a host")
+            .to_owned();
+        // The relay's own port; 8737 is in the range this suite may bind.
+        let port: u16 = std::env::var("LOCAL_ONLY_RELAY_PORT")
+            .ok()
+            .and_then(|port| port.parse().ok())
+            .unwrap_or(0);
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;
+        let url = format!("http://{}", listener.local_addr()?);
+        let (up, up_rx) = tokio::sync::watch::channel(true);
+        let task = tokio::spawn(async move {
+            loop {
+                let Ok((mut inbound, _)) = listener.accept().await else {
+                    return;
+                };
+                let mut up_rx = up_rx.clone();
+                if !*up_rx.borrow() {
+                    continue; // dropping the socket refuses the request
+                }
+                let target = target.clone();
+                tokio::spawn(async move {
+                    let Ok(mut outbound) = tokio::net::TcpStream::connect(&target).await else {
+                        return;
+                    };
+                    tokio::select! {
+                        _ = tokio::io::copy_bidirectional(&mut inbound, &mut outbound) => {}
+                        _ = up_rx.wait_for(|up| !*up) => {}
+                    }
+                });
+            }
+        });
+        Ok(Self { url, up, task })
+    }
+
+    fn set_up(&self, up: bool) {
+        self.up.send_replace(up);
+    }
+}
+
+impl Drop for FlakyRelay {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+/// While the connection is down the sync loop keeps retrying and reports
+/// that it is reconnecting, and it reports being connected once a round
+/// gets through again.
+async fn sync_reports_reconnecting_until_it_recovers(kind: ServerKind) -> Result<()> {
+    use manymatrix_core::SyncHealth;
+
+    let server = TestHomeserver::start(kind).await?;
+    let run_result: Result<()> = async {
+        let reg = server.register_user("flaky_alice", "password1").await?;
+        let relay = FlakyRelay::start(server.base_url()).await?;
+        let store = tempfile::tempdir()?;
+        let alice = Arc::new(ManyMatrixClient::new(&relay.url, store.path()).await?);
+        alice.login(&reg.localpart, "password1").await?;
+        alice.sync_once().await?;
+
+        let (tx, mut rx) = mpsc::unbounded_channel::<SyncHealth>();
+        let cancelled = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let sync = tokio::spawn({
+            let alice = alice.clone();
+            let cancelled = cancelled.clone();
+            async move {
+                alice
+                    .sync_until_cancelled_reporting(cancelled, move |health| {
+                        let _ = tx.send(health);
+                    })
+                    .await
+            }
+        });
+
+        relay.set_up(false);
+        // The SDK retries a failed request itself, so the round fails only
+        // at its deadline: the long-poll timeout plus a grace period.
+        let first = tokio::time::timeout(Duration::from_secs(60), rx.recv()).await?;
+        assert_eq!(first, Some(SyncHealth::Reconnecting));
+        // Further failed retries do not repeat the report.
+        tokio::time::sleep(Duration::from_secs(4)).await;
+        assert!(rx.try_recv().is_err(), "one report per outage");
+        assert!(!sync.is_finished(), "the loop keeps retrying");
+
+        relay.set_up(true);
+        let next = tokio::time::timeout(Duration::from_secs(60), rx.recv()).await?;
+        assert_eq!(next, Some(SyncHealth::Connected));
+
+        cancelled.store(true, std::sync::atomic::Ordering::SeqCst);
+        tokio::time::timeout(Duration::from_secs(10), sync).await???;
+        Ok(())
+    }
+    .await;
+    server.finish(run_result).await
+}
+
+test_harness::e2e_test!(sync_reports_reconnecting_until_it_recovers);
+
 /// Server version/capability data is exposed as structured values after login.
 async fn server_capability_data_is_serializable(kind: ServerKind) -> Result<()> {
     let server = TestHomeserver::start(kind).await?;

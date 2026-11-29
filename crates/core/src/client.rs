@@ -56,7 +56,7 @@ use matrix_sdk::ruma::{
     RoomOrAliasId, TransactionId, UInt, UserId,
 };
 use matrix_sdk::{Client, EncryptionState, Room, RoomState, SendOutsideWasm, SyncOutsideWasm};
-use tracing::info;
+use tracing::{info, warn};
 
 use crate::session::StoredSession;
 use crate::types::{
@@ -69,6 +69,11 @@ use crate::Error;
 const BACKGROUND_SYNC_TIMEOUT: Duration = Duration::from_secs(30);
 const BACKGROUND_SYNC_CANCEL_POLL_INTERVAL: Duration = Duration::from_millis(50);
 const SYNC_ONCE_DEADLINE_GRACE: Duration = Duration::from_secs(5);
+/// Consecutive network or server failures the background sync rides out
+/// before it reports the failure. With the backoff below that is about two
+/// minutes, long enough for a dropped connection or a homeserver restart.
+const BACKGROUND_SYNC_MAX_RETRIES: u32 = 10;
+const BACKGROUND_SYNC_MAX_BACKOFF: Duration = Duration::from_secs(15);
 const MAX_MEDIA_DOWNLOAD_BYTES: usize = 25 * 1024 * 1024;
 const THREAD_INDEX_CONCURRENCY: usize = 8;
 /// The session name other clients show in their device lists.
@@ -189,6 +194,46 @@ fn custom_root_certificates_from_paths(
         certificates.append(&mut parsed);
     }
     Ok(certificates)
+}
+
+/// Whether a failed sync round is worth repeating: the homeserver could not
+/// be reached, timed out, was overloaded or rate limited the client. Errors
+/// that would repeat, such as an expired token, are not.
+/// How the background sync loop is doing, as it reports while running.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SyncHealth {
+    /// A round failed with a network or server error and will be retried.
+    Reconnecting,
+    /// A round succeeded after failed ones.
+    Connected,
+}
+
+fn is_transient_sync_error(error: &Error) -> bool {
+    let http = match error {
+        Error::Sdk(matrix_sdk::Error::Http(http)) => http.as_ref(),
+        Error::Http(http) => http,
+        Error::Other(message) => return message.starts_with("sync_once timed out"),
+        _ => return false,
+    };
+    match http {
+        matrix_sdk::HttpError::Reqwest(_) => true,
+        other => other.as_client_api_error().is_some_and(|api| {
+            api.status_code.is_server_error() || api.status_code.as_u16() == 429
+        }),
+    }
+}
+
+/// Pause before retry `attempt` (1-based): 1 s, 2 s, 4 s, 8 s, then 15 s.
+fn background_sync_backoff(attempt: u32) -> Duration {
+    let seconds = 1u64 << attempt.saturating_sub(1).min(4);
+    Duration::from_secs(seconds).min(BACKGROUND_SYNC_MAX_BACKOFF)
+}
+
+async fn background_sync_pause(duration: Duration) {
+    #[cfg(not(target_family = "wasm"))]
+    tokio::time::sleep(duration).await;
+    #[cfg(target_family = "wasm")]
+    gloo_timers::future::sleep(duration).await;
 }
 
 async fn wait_for_background_sync_cancelled(cancelled: &AtomicBool) {
@@ -886,16 +931,58 @@ impl ManyMatrixClient {
     /// the SDK stored its response is not replayed, because each round starts
     /// from the SDK's stored token; any handlers for that batch that had not
     /// run yet are skipped.
+    ///
+    /// Network and server failures are retried with a backoff, up to
+    /// `BACKGROUND_SYNC_MAX_RETRIES` in a row; any other error, or one more
+    /// failure, ends the loop with that error.
     pub async fn sync_until_cancelled(&self, cancelled: Arc<AtomicBool>) -> Result<(), Error> {
+        self.sync_until_cancelled_reporting(cancelled, |_| {}).await
+    }
+
+    /// [`Self::sync_until_cancelled`], calling `on_health` with
+    /// [`SyncHealth::Reconnecting`] when a round fails and is about to be
+    /// retried, and with [`SyncHealth::Connected`] when a round succeeds
+    /// again after that.
+    pub async fn sync_until_cancelled_reporting(
+        &self,
+        cancelled: Arc<AtomicBool>,
+        on_health: impl Fn(SyncHealth),
+    ) -> Result<(), Error> {
         use futures_util::future::{select, Either};
 
         info!("starting low-latency sync...");
+        let mut failures = 0;
         while !cancelled.load(Ordering::SeqCst) {
             let round = std::pin::pin!(self.sync_once_with_timeout(BACKGROUND_SYNC_TIMEOUT));
             let stop = std::pin::pin!(wait_for_background_sync_cancelled(&cancelled));
-            match select(round, stop).await {
-                Either::Left((result, _)) => result?,
+            let result = match select(round, stop).await {
+                Either::Left((result, _)) => result,
                 Either::Right(((), _)) => break,
+            };
+            match result {
+                Ok(()) => {
+                    if failures > 0 {
+                        on_health(SyncHealth::Connected);
+                    }
+                    failures = 0;
+                }
+                Err(error)
+                    if failures < BACKGROUND_SYNC_MAX_RETRIES
+                        && is_transient_sync_error(&error) =>
+                {
+                    if failures == 0 {
+                        on_health(SyncHealth::Reconnecting);
+                    }
+                    failures += 1;
+                    let pause = background_sync_backoff(failures);
+                    warn!("sync failed ({error}); retry {failures} in {pause:?}");
+                    let wait = std::pin::pin!(background_sync_pause(pause));
+                    let stop = std::pin::pin!(wait_for_background_sync_cancelled(&cancelled));
+                    if let Either::Right(((), _)) = select(wait, stop).await {
+                        break;
+                    }
+                }
+                Err(error) => return Err(error),
             }
         }
         Ok(())
@@ -3945,6 +4032,55 @@ mod tests {
         );
         assert_eq!(messages[2].replaces_event_id.as_deref(), Some("$original"));
         assert_eq!(messages[2].body, "edited");
+    }
+
+    fn api_error(status: u16, kind: ErrorKind) -> Error {
+        use matrix_sdk::ruma::api::client::error::{ErrorBody, StandardErrorBody};
+        use matrix_sdk::ruma::api::error::FromHttpResponseError;
+        use matrix_sdk::ruma::exports::http::StatusCode;
+        use matrix_sdk::RumaApiError;
+
+        let api = matrix_sdk::ruma::api::client::Error::new(
+            StatusCode::from_u16(status).unwrap(),
+            ErrorBody::Standard(StandardErrorBody::new(kind, "test".to_owned())),
+        );
+        let http = matrix_sdk::HttpError::Api(Box::new(FromHttpResponseError::Server(
+            RumaApiError::ClientApi(api),
+        )));
+        Error::Sdk(matrix_sdk::Error::Http(Box::new(http)))
+    }
+
+    #[test]
+    fn sync_retries_unreachable_or_overloaded_servers_only() {
+        assert!(is_transient_sync_error(&api_error(502, ErrorKind::Unknown)));
+        assert!(is_transient_sync_error(&api_error(
+            429,
+            ErrorKind::LimitExceeded { retry_after: None }
+        )));
+        assert!(is_transient_sync_error(&Error::Other(
+            "sync_once timed out after 35000ms".to_owned()
+        )));
+        assert!(!is_transient_sync_error(&api_error(
+            401,
+            ErrorKind::UnknownToken { soft_logout: false }
+        )));
+        assert!(!is_transient_sync_error(&api_error(
+            403,
+            ErrorKind::forbidden()
+        )));
+        assert!(!is_transient_sync_error(&Error::IdParse("bad".to_owned())));
+    }
+
+    #[test]
+    fn sync_backoff_doubles_up_to_fifteen_seconds() {
+        let pauses: Vec<u64> = (1..=6)
+            .map(|attempt| background_sync_backoff(attempt).as_secs())
+            .collect();
+        assert_eq!(pauses, vec![1, 2, 4, 8, 15, 15]);
+        let total: u64 = (1..=BACKGROUND_SYNC_MAX_RETRIES)
+            .map(|attempt| background_sync_backoff(attempt).as_secs())
+            .sum();
+        assert!((90..=150).contains(&total), "retry window {total}s");
     }
 
     #[test]
