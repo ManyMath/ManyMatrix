@@ -91,14 +91,17 @@ class MessageBubble extends HookConsumerWidget {
         : isMine
         ? theme.colors.primaryForeground
         : theme.colors.foreground;
-    final author = isMine ? 'You' : matrixUserDisplayName(message.sender);
+    final names = ref
+        .watch(roomMemberNamesProvider(message.roomId))
+        .valueOrNull;
+    final author = isMine ? 'You' : memberName(message.sender, names);
     final messageText = _displayBody(message);
     final body = message.msgtype == 'm.emote'
         ? '* $author $messageText'
         : messageText;
     final kindLabel = deleted ? null : _messageKindLabel(message.msgtype);
     final reactionCounts = _reactionCounts(reactions);
-    final readReceiptSummary = _readReceiptSummary(receipts);
+    final readReceiptSummary = _readReceiptSummary(receipts, names);
     final hasMetadata = reactionCounts.isNotEmpty || readReceiptSummary != null;
     final isThreadReply = message.threadRoot != null;
     final canDownload = message.mediaSource != null || message.mxcUri != null;
@@ -540,10 +543,11 @@ const double _moreButtonSlot = 32 + _moreButtonGap;
 String replyPreviewText(
   MessageEvent message, {
   required String? currentUserId,
+  Map<String, String>? names,
 }) {
   final author = message.sender == currentUserId
       ? 'you'
-      : matrixUserDisplayName(message.sender);
+      : memberName(message.sender, names);
   final text = _displayBody(message).replaceAll(RegExp(r'\s+'), ' ').trim();
   return '$author: $text';
 }
@@ -620,7 +624,10 @@ Map<String, int> _reactionCounts(List<ReactionEvent> reactions) {
   return counts;
 }
 
-String? _readReceiptSummary(List<ReceiptEvent> receipts) {
+String? _readReceiptSummary(
+  List<ReceiptEvent> receipts,
+  Map<String, String>? names,
+) {
   final readers = <String>{};
   for (final receipt in receipts) {
     if (!receipt.receiptType.startsWith('m.read')) continue;
@@ -628,7 +635,7 @@ String? _readReceiptSummary(List<ReceiptEvent> receipts) {
   }
   if (readers.isEmpty) return null;
   if (readers.length == 1) {
-    return 'Read by ${matrixUserDisplayName(readers.single)}';
+    return 'Read by ${memberName(readers.single, names)}';
   }
   return 'Read by ${readers.length} people';
 }

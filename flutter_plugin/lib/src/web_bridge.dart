@@ -1386,6 +1386,14 @@ class ManyMatrixBridge {
     return result['members_json'] as String?;
   }
 
+  /// Profiles of everyone in the room's member list, including invited and
+  /// departed members, as a JSON array of
+  /// `{user_id, display_name, avatar_url, membership}` objects.
+  Future<String?> roomMemberProfiles(String roomId) async {
+    final result = await _call('rooms.member_profiles', {'room_id': roomId});
+    return result['profiles_json'] as String?;
+  }
+
   Future<RoomDetails> roomDetails(String roomId) async {
     final result = await _call('rooms.details', {'room_id': roomId});
     return RoomDetails.fromJson(

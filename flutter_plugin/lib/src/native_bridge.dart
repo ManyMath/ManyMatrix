@@ -169,6 +169,8 @@ class ManyMatrixBridge implements ffi.Finalizable {
         return _execWithHandleAndOneString(bindings, method, args);
       case 'room_members':
         return _execWithHandleAndOneString(bindings, method, args);
+      case 'room_member_profiles':
+        return _execWithHandleAndOneString(bindings, method, args);
       case 'room_details':
         return _execWithHandleAndOneString(bindings, method, args);
       case 'room_power_levels':
@@ -407,6 +409,8 @@ class ManyMatrixBridge implements ffi.Finalizable {
           result = bindings.manymatrix_room_avatar_url(handle, s1.cast());
         case 'room_members':
           result = bindings.manymatrix_room_members(handle, s1.cast());
+        case 'room_member_profiles':
+          result = bindings.manymatrix_room_member_profiles(handle, s1.cast());
         case 'room_details':
           result = bindings.manymatrix_room_details(handle, s1.cast());
         case 'room_power_levels':
@@ -1220,6 +1224,13 @@ class ManyMatrixBridge implements ffi.Finalizable {
   /// Get the list of joined member user IDs for a room (JSON array string).
   Future<String?> roomMembers(String roomId) async {
     return await _call('room_members', {'s1': roomId}) as String?;
+  }
+
+  /// Profiles of everyone in the room's member list, including invited and
+  /// departed members, as a JSON array of
+  /// `{user_id, display_name, avatar_url, membership}` objects.
+  Future<String?> roomMemberProfiles(String roomId) async {
+    return await _call('room_member_profiles', {'s1': roomId}) as String?;
   }
 
   /// Get stable room identity details.

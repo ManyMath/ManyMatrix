@@ -223,6 +223,37 @@ abstract interface class RoomPowerLevelService {
   Future<RoomModerationRights> roomModerationRights(String roomId);
 }
 
+/// A room member's profile from the room's member list.
+class RoomMemberProfile {
+  const RoomMemberProfile({
+    required this.userId,
+    this.displayName,
+    this.avatarUrl,
+    this.membership = 'join',
+  });
+
+  factory RoomMemberProfile.fromJson(Map<String, dynamic> json) =>
+      RoomMemberProfile(
+        userId: json['user_id'] as String,
+        displayName: json['display_name'] as String?,
+        avatarUrl: json['avatar_url'] as String?,
+        membership: json['membership'] as String? ?? 'join',
+      );
+
+  final String userId;
+  final String? displayName;
+  final String? avatarUrl;
+
+  /// `join`, `invite`, `leave`, `ban` or `knock`.
+  final String membership;
+}
+
+/// Optional member profile reads. Without them members are named by the
+/// local part of their user ID.
+abstract interface class MemberProfileService {
+  Future<List<RoomMemberProfile>> roomMemberProfiles(String roomId);
+}
+
 /// Optional reaction sending. Without it the app shows reactions but does
 /// not offer to add them.
 abstract interface class ReactionMatrixService {
@@ -485,6 +516,7 @@ class BridgeMatrixService
         MatrixService,
         ThreadMatrixService,
         RoomPowerLevelService,
+        MemberProfileService,
         SyncHealthService,
         ReactionMatrixService,
         SuspendableMatrixService,
@@ -1129,6 +1161,15 @@ class BridgeMatrixService
   @override
   Future<void> redact(String roomId, String eventId, {String? reason}) =>
       _requireClient.redact(roomId, eventId, reason: reason);
+
+  @override
+  Future<List<RoomMemberProfile>> roomMemberProfiles(String roomId) async {
+    final json = await _requireClient.roomMemberProfiles(roomId);
+    if (json == null || json.isEmpty) return const <RoomMemberProfile>[];
+    return (jsonDecode(json) as List<dynamic>)
+        .map((e) => RoomMemberProfile.fromJson(e as Map<String, dynamic>))
+        .toList(growable: false);
+  }
 
   @override
   Future<String> sendReaction(String roomId, String eventId, String key) =>

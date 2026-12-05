@@ -34,7 +34,7 @@ class RoomTile extends StatelessWidget {
         ? null
         : preview.sender == currentUserId
         ? 'You'
-        : matrixUserDisplayName(preview.sender);
+        : (preview.senderName ?? matrixUserDisplayName(preview.sender));
     final previewText = preview == null
         ? null
         : '$previewSender: ${preview.body.trim().isEmpty ? 'New activity' : preview.body}';

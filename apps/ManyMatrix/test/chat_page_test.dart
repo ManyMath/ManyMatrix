@@ -506,6 +506,36 @@ void main() {
     expect(find.text('Delete message'), findsNothing);
   });
 
+  testWidgets('messages and replies name members by display name', (
+    tester,
+  ) async {
+    final service =
+        _FakeMatrixService(
+            initialMessages: <MessageEvent>[
+              _message(r'$event-1', sender: '@bob:example.org', body: 'Lunch?'),
+              _message(r'$event-2', sender: '@kim:example.org', body: 'Yes'),
+            ],
+          )
+          ..profiles = const <RoomMemberProfile>[
+            RoomMemberProfile(
+              userId: '@bob:example.org',
+              displayName: 'Bob Builder',
+            ),
+            RoomMemberProfile(userId: '@kim:example.org'),
+          ];
+
+    await _pumpChat(tester, service);
+
+    expect(find.textContaining('Bob Builder'), findsOneWidget);
+    expect(find.textContaining('kim'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('More message actions').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Reply'));
+    await tester.pumpAndSettle();
+    expect(find.text('Replying to Bob Builder'), findsOneWidget);
+  });
+
   testWidgets('React adds the chosen reaction and the chip removes it', (
     tester,
   ) async {
@@ -1076,7 +1106,8 @@ ReceiptEvent _receipt(String eventId, String userId, String? threadId) =>
       timestamp: 1700000000100,
     );
 
-class _FakeMatrixService implements MatrixService, ReactionMatrixService {
+class _FakeMatrixService
+    implements MatrixService, ReactionMatrixService, MemberProfileService {
   _FakeMatrixService({
     required this.initialMessages,
     this.olderMessages = const <MessageEvent>[],
@@ -1096,6 +1127,12 @@ class _FakeMatrixService implements MatrixService, ReactionMatrixService {
   final List<_ThreadCall> threadCalls = <_ThreadCall>[];
   final List<_UploadCall> uploadCalls = <_UploadCall>[];
   final List<String> redactedEventIds = <String>[];
+  List<RoomMemberProfile> profiles = const <RoomMemberProfile>[];
+
+  @override
+  Future<List<RoomMemberProfile>> roomMemberProfiles(String roomId) async =>
+      profiles;
+
   final List<({String eventId, String key})> sentReactions =
       <({String eventId, String key})>[];
 

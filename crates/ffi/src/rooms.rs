@@ -302,6 +302,27 @@ pub unsafe extern "C" fn manymatrix_room_members(
     }
 }
 
+/// Get the profiles of everyone in a room's member list as a JSON array of
+/// RoomMemberProfile objects.
+///
+/// # Safety
+/// `handle` must be a valid ManyMatrixClient pointer.
+#[no_mangle]
+pub unsafe extern "C" fn manymatrix_room_member_profiles(
+    handle: *mut ManyMatrixClient,
+    room_id: *const c_char,
+) -> FfiResult {
+    let client = ffi_try!(client_from_handle(handle));
+    let room_id = ffi_try!(str_from_ptr(room_id));
+    match RUNTIME.block_on(client.room_member_profiles(room_id)) {
+        Ok(profiles) => match serde_json::to_string(&profiles) {
+            Ok(json) => FfiResult::success_string(&json),
+            Err(e) => FfiResult::error_from(&e),
+        },
+        Err(e) => FfiResult::error_from(&e),
+    }
+}
+
 /// Get stable room identity details as JSON.
 ///
 /// # Safety

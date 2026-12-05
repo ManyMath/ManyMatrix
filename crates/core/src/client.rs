@@ -55,14 +55,17 @@ use matrix_sdk::ruma::{
     api::Direction, DeviceId, EventId, MxcUri, OwnedRoomId, OwnedTransactionId, RoomId,
     RoomOrAliasId, TransactionId, UInt, UserId,
 };
-use matrix_sdk::{Client, EncryptionState, Room, RoomState, SendOutsideWasm, SyncOutsideWasm};
+use matrix_sdk::{
+    Client, EncryptionState, Room, RoomMemberships, RoomState, SendOutsideWasm, SyncOutsideWasm,
+};
 use tracing::{info, warn};
 
 use crate::session::StoredSession;
 use crate::types::{
     CreateRoomOptions, CustomEvent, LastMessage, MessageEvent, PaginatedMessages,
-    PaginatedThreadMessages, ReactionEvent, ReceiptEvent, RoomDetails, RoomInvite, RoomSummary,
-    RoomVisibility, SasEmoji, SasEmojis, ServerCapabilities, ThreadSummary,
+    PaginatedThreadMessages, ReactionEvent, ReceiptEvent, RoomDetails, RoomInvite,
+    RoomMemberProfile, RoomSummary, RoomVisibility, SasEmoji, SasEmojis, ServerCapabilities,
+    ThreadSummary,
 };
 use crate::Error;
 
@@ -244,6 +247,17 @@ async fn wait_for_background_sync_cancelled(cancelled: &AtomicBool) {
         #[cfg(target_family = "wasm")]
         gloo_timers::future::sleep(BACKGROUND_SYNC_CANCEL_POLL_INTERVAL).await;
     }
+}
+
+/// The display name `user_id` has in `room`, from the local member store.
+async fn member_display_name(room: &Room, user_id: &str) -> Option<String> {
+    let user_id = matrix_sdk::ruma::UserId::parse(user_id).ok()?;
+    let member = room.get_member_no_sync(&user_id).await.ok().flatten()?;
+    member
+        .display_name()
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned)
 }
 
 fn room_details_from_room(room: &Room) -> RoomDetails {
@@ -548,6 +562,7 @@ fn preview_candidate_from_event(event: &serde_json::Value) -> Option<LastMessage
             sender: message.sender,
             body: message.body,
             timestamp: message.timestamp,
+            sender_name: None,
         },
     })
 }
@@ -565,6 +580,7 @@ fn preview_edit_from_event(event: &serde_json::Value) -> Option<(String, LastMes
             sender: message.sender,
             body: message.body,
             timestamp: message.timestamp,
+            sender_name: None,
         },
     ))
 }
@@ -1365,12 +1381,16 @@ impl ManyMatrixClient {
                 let mut optimistic = optimistic_last_messages
                     .lock()
                     .expect("optimistic message mutex poisoned");
-                let (last_message, evict_optimistic) = merge_last_message_candidates(
+                let (mut last_message, evict_optimistic) = merge_last_message_candidates(
                     synced_last_message.as_ref(),
                     optimistic.get(&room_id),
                 );
                 if evict_optimistic {
                     optimistic.remove(&room_id);
+                }
+                drop(optimistic);
+                if let Some(message) = last_message.as_mut() {
+                    message.sender_name = member_display_name(&room, &message.sender).await;
                 }
 
                 RoomSummary {
@@ -1911,6 +1931,29 @@ impl ManyMatrixClient {
             .joined
             .keys()
             .map(|user_id| user_id.to_string())
+            .collect())
+    }
+
+    /// Profiles of everyone the room's member list knows, including people
+    /// who were invited or have left, so their messages can carry a name.
+    pub async fn room_member_profiles(
+        &self,
+        room_id: &str,
+    ) -> Result<Vec<RoomMemberProfile>, Error> {
+        let room = self.get_room_parsed(room_id)?;
+        let members = room.members(RoomMemberships::all()).await?;
+        Ok(members
+            .iter()
+            .map(|member| RoomMemberProfile {
+                user_id: member.user_id().to_string(),
+                display_name: member
+                    .display_name()
+                    .map(str::trim)
+                    .filter(|name| !name.is_empty())
+                    .map(str::to_owned),
+                avatar_url: member.avatar_url().map(|url| url.to_string()),
+                membership: member.membership().to_string(),
+            })
             .collect())
     }
 
@@ -3529,6 +3572,7 @@ mod tests {
                 sender: "@alice:example.org".to_owned(),
                 body: "older SDK message".to_owned(),
                 timestamp: 100,
+                sender_name: None,
             },
         };
         let optimistic = outbound_last_message_candidate(
@@ -3549,6 +3593,7 @@ mod tests {
                 sender: "@alice:example.org".to_owned(),
                 body: "new direct message".to_owned(),
                 timestamp: 150,
+                sender_name: None,
             },
         };
         let (selected, evict) = merge_last_message_candidates(Some(&caught_up), Some(&optimistic));

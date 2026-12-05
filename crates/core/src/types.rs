@@ -147,6 +147,20 @@ pub struct LastMessage {
     pub sender: String,
     pub body: String,
     pub timestamp: u64, // unix millis
+    /// The sender's display name in this room, when they have one.
+    #[serde(default)]
+    pub sender_name: Option<String>,
+}
+
+/// A room member's profile, as the room's member list has it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RoomMemberProfile {
+    pub user_id: String,
+    /// The member's display name in this room, when they have set one.
+    pub display_name: Option<String>,
+    pub avatar_url: Option<String>,
+    /// `join`, `invite`, `leave`, `ban` or `knock`.
+    pub membership: String,
 }
 
 /// Options for creating a new room.

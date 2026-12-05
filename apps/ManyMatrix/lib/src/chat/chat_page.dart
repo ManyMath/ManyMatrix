@@ -89,6 +89,7 @@ class ChatView extends HookConsumerWidget {
     final timelineData = timeline.valueOrNull;
     final currentUserId = ref.watch(currentUserIdProvider);
     final reactionsEnabled = canSendReactions(ref);
+    final memberNames = ref.watch(roomMemberNamesProvider(roomId)).valueOrNull;
     final scrollController = useScrollController();
     final composeTarget = useState<_ComposeTarget?>(null);
     final selectedThread = useState<ThreadKey?>(null);
@@ -471,6 +472,7 @@ class ChatView extends HookConsumerWidget {
                                   : replyPreviewText(
                                       replyTarget,
                                       currentUserId: currentUserId,
+                                      names: memberNames,
                                     ),
                               reactions: data.reactionsFor(message.eventId),
                               ownReactionKeys: ownReactionKeys(
@@ -893,12 +895,12 @@ class _ComposeTarget {
   String get threadRootId => message.threadRoot ?? message.eventId;
 
   /// Only your own messages can be edited, so that title names no one.
-  String get bannerTitle => switch (kind) {
+  String bannerTitle(Map<String, String>? names) => switch (kind) {
     _ComposeTargetKind.reply =>
-      'Replying to ${matrixUserDisplayName(message.sender)}',
+      'Replying to ${memberName(message.sender, names)}',
     _ComposeTargetKind.edit => 'Editing message',
     _ComposeTargetKind.thread =>
-      'Thread reply to ${matrixUserDisplayName(message.sender)}',
+      'Thread reply to ${memberName(message.sender, names)}',
   };
 
   String get sendFailureLabel => switch (kind) {
@@ -1349,15 +1351,18 @@ bool get _hardwareKeyboardExpected => switch (defaultTargetPlatform) {
   _ => true,
 };
 
-class _ComposeTargetBanner extends StatelessWidget {
+class _ComposeTargetBanner extends ConsumerWidget {
   const _ComposeTargetBanner({required this.target, required this.onClear});
 
   final _ComposeTarget target;
   final VoidCallback onClear;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = MTheme.of(context);
+    final names = ref
+        .watch(roomMemberNamesProvider(target.message.roomId))
+        .valueOrNull;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: theme.colors.muted,
@@ -1374,7 +1379,7 @@ class _ComposeTargetBanner extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   Text(
-                    target.bannerTitle,
+                    target.bannerTitle(names),
                     style: theme.typography.label.copyWith(
                       color: theme.colors.foreground,
                     ),

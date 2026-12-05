@@ -168,6 +168,7 @@ Widget _app(
   List<String> members, {
   String? currentUserId,
   RoomModerationRights? rights,
+  Map<String, String>? names,
 }) {
   return ProviderScope(
     overrides: [
@@ -176,6 +177,10 @@ Widget _app(
       roomMembersProvider(
         '!room:example.org',
       ).overrideWith((ref) async => members),
+      if (names != null)
+        roomMemberNamesProvider(
+          '!room:example.org',
+        ).overrideWith((ref) async => names),
       if (rights != null)
         roomModerationRightsProvider(
           '!room:example.org',
@@ -189,6 +194,25 @@ Widget _app(
 }
 
 void main() {
+  testWidgets('members are listed by display name with their user ID', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        _FakeModerationService(),
+        const ['@bob:example.org', '@kim:example.org'],
+        names: const {'@bob:example.org': 'Bob Builder'},
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bob Builder'), findsOneWidget);
+    expect(find.text('@bob:example.org'), findsOneWidget);
+    expect(find.text('@kim:example.org'), findsOneWidget);
+    expect(find.text('B'), findsOneWidget);
+    expect(find.text('K'), findsOneWidget);
+  });
+
   group('RoomInfoPage leave room', () {
     testWidgets('leaves only after confirmation', (tester) async {
       final service = _FakeModerationService();

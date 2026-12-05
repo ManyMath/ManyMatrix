@@ -30,6 +30,39 @@ bool isDeletedMessage(MessageEvent message) =>
     message.body == deletedMessageText &&
     message.formattedBody == null;
 
+/// The name to show for [userId]: their display name in the room from
+/// [names] (see [memberNamesFromProfiles]), or else the local part of the
+/// user ID.
+String memberName(String userId, Map<String, String>? names) =>
+    names?[userId] ?? matrixUserDisplayName(userId);
+
+/// Display names by user ID. A name more than one member uses is followed by
+/// the user ID, so two people called Sam stay apart.
+Map<String, String> memberNamesFromProfiles(
+  Iterable<({String userId, String? displayName})> profiles,
+) {
+  final uses = <String, int>{};
+  for (final profile in profiles) {
+    final name = profile.displayName?.trim();
+    if (name == null || name.isEmpty) continue;
+    uses[name] = (uses[name] ?? 0) + 1;
+  }
+  return <String, String>{
+    for (final profile in profiles)
+      if (profile.displayName?.trim() case final name? when name.isNotEmpty)
+        profile.userId: (uses[name] ?? 0) > 1
+            ? '$name (${profile.userId})'
+            : name,
+  };
+}
+
+/// First letter of [name] for an avatar, skipping a leading Matrix sigil.
+String nameInitial(String name) {
+  final trimmed = name.trim().replaceFirst(RegExp(r'^[#!@+]+'), '');
+  if (trimmed.isEmpty) return '?';
+  return String.fromCharCode(trimmed.runes.first).toUpperCase();
+}
+
 String matrixEventPermalink({required String roomId, required String eventId}) {
   return 'https://matrix.to/#/${Uri.encodeComponent(roomId)}/'
       '${Uri.encodeComponent(eventId)}';

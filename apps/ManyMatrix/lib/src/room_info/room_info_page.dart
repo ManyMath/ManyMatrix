@@ -447,21 +447,44 @@ class _MemberTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = MTheme.of(context);
-    final localpart = userId.replaceFirst(RegExp(r'^@'), '');
-    final initial = localpart.isEmpty ? '?' : localpart[0].toUpperCase();
+    final displayName = ref
+        .watch(roomMemberNamesProvider(roomId))
+        .valueOrNull?[userId];
+    final name = displayName ?? userId;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Row(
         children: <Widget>[
-          MAvatar(size: 32, fallback: Text(initial), semanticLabel: userId),
+          MAvatar(
+            size: 32,
+            fallback: Text(
+              nameInitial(displayName ?? matrixUserDisplayName(userId)),
+            ),
+            semanticLabel: name,
+          ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              userId,
-              style: theme.typography.body,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  name,
+                  style: theme.typography.body,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (displayName != null)
+                  Text(
+                    userId,
+                    style: theme.typography.caption.copyWith(
+                      color: theme.colors.mutedForeground,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
             ),
           ),
           if (canKick)
@@ -551,7 +574,9 @@ class _MemberTile extends ConsumerWidget {
           !identical(ref.read(matrixServiceProvider), service)) {
         return;
       }
-      ref.invalidate(roomMembersProvider(roomId));
+      ref
+        ..invalidate(roomMembersProvider(roomId))
+        ..invalidate(roomMemberNamesProvider(roomId));
     } on Object catch (error) {
       if (!context.mounted ||
           !identical(ref.read(matrixServiceProvider), service)) {

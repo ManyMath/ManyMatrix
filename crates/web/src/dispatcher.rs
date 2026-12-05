@@ -649,6 +649,16 @@ pub async fn dispatch(method: &str, args_json: &str) -> Result<serde_json::Value
             let members_json = serde_json::to_string(&members).map_err(serde_err)?;
             Ok(serde_json::json!({"members_json": members_json}))
         }
+        "rooms.member_profiles" => {
+            let args: RoomIdArgs = serde_json::from_str(args_json).map_err(serde_err)?;
+            let client = get_client()?;
+            let profiles = client
+                .room_member_profiles(&args.room_id)
+                .await
+                .map_err(sdk_err)?;
+            let profiles_json = serde_json::to_string(&profiles).map_err(serde_err)?;
+            Ok(serde_json::json!({"profiles_json": profiles_json}))
+        }
         "rooms.read_receipt" => {
             let args: RoomEventArgs = serde_json::from_str(args_json).map_err(serde_err)?;
             let client = get_client()?;

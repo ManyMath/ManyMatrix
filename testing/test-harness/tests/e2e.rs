@@ -224,6 +224,61 @@ async fn login_names_the_session_after_the_app(kind: ServerKind) -> Result<()> {
 
 test_harness::e2e_test!(login_names_the_session_after_the_app);
 
+/// Members are named by their display names: in the member profiles and as
+/// the sender of a room's latest message.
+async fn members_carry_display_names(kind: ServerKind) -> Result<()> {
+    let server = TestHomeserver::start(kind).await?;
+    let run_result: Result<()> = async {
+        let alice_reg = server.register_user("alice_names", "password1").await?;
+        let bob_reg = server.register_user("bob_names", "password2").await?;
+
+        let bob_store = tempfile::tempdir()?;
+        let bob = ManyMatrixClient::new(server.base_url(), bob_store.path()).await?;
+        bob.login(&bob_reg.localpart, "password2").await?;
+        bob.inner()
+            .account()
+            .set_display_name(Some("Bob Builder"))
+            .await?;
+        let room_id = bob
+            .create_room(CreateRoomOptions {
+                name: Some("Names".into()),
+                invite: vec![alice_reg.user_id.clone()],
+                ..Default::default()
+            })
+            .await?;
+        bob.sync_once().await?;
+        bob.send_text(&room_id, "hello from bob").await?;
+
+        let alice_store = tempfile::tempdir()?;
+        let alice = ManyMatrixClient::new(server.base_url(), alice_store.path()).await?;
+        alice.login(&alice_reg.localpart, "password1").await?;
+        alice.sync_once().await?;
+        alice.join_room(&room_id).await?;
+        alice.sync_once().await?;
+
+        let profiles = alice.room_member_profiles(&room_id).await?;
+        let bob_profile = profiles
+            .iter()
+            .find(|profile| profile.user_id == bob_reg.user_id)
+            .expect("bob is in the member list");
+        assert_eq!(bob_profile.display_name.as_deref(), Some("Bob Builder"));
+        assert_eq!(bob_profile.membership, "join");
+
+        let rooms = alice.joined_rooms().await;
+        let preview = rooms
+            .iter()
+            .find(|room| room.room_id == room_id)
+            .and_then(|room| room.last_message.as_ref())
+            .expect("the room has a preview");
+        assert_eq!(preview.sender_name.as_deref(), Some("Bob Builder"));
+        Ok(())
+    }
+    .await;
+    server.finish(run_result).await
+}
+
+test_harness::e2e_test!(members_carry_display_names);
+
 /// A TCP relay to the homeserver that can drop every connection, current and
 /// new, to stand in for a network outage.
 struct FlakyRelay {

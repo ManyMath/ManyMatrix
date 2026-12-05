@@ -8,6 +8,7 @@ import '../platform/homeserver_policy.dart';
 import 'account.dart';
 import 'auth.dart';
 import 'bridge_service.dart';
+import 'matrix_display.dart';
 
 /// Account id used before any account has been saved yet (i.e. while a
 /// fresh login is in flight for what will become the first saved account).
@@ -726,6 +727,19 @@ final syncReconnectingProvider = StreamProvider<bool>((ref) async* {
   yield health.reconnecting;
   yield* health.reconnectingChanges;
 });
+
+/// Names to show for a room's members by user ID; members without a display
+/// name are missing, see `memberName`.
+final roomMemberNamesProvider = FutureProvider.autoDispose
+    .family<Map<String, String>, String>((ref, roomId) async {
+      final service = ref.watch(matrixServiceProvider);
+      if (service is! MemberProfileService) return const <String, String>{};
+      final profiles = await (service as MemberProfileService)
+          .roomMemberProfiles(roomId);
+      return memberNamesFromProfiles(
+        profiles.map((p) => (userId: p.userId, displayName: p.displayName)),
+      );
+    });
 
 final roomMembersProvider = FutureProvider.family<List<String>, String>((
   ref,

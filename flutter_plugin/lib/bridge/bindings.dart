@@ -1980,6 +1980,29 @@ class ManyMatrixBindings {
       FfiResult Function(
           ffi.Pointer<ManyMatrixClient>, ffi.Pointer<ffi.Char>)>();
 
+  /// Get the profiles of everyone in a room's member list as a JSON array.
+  ///
+  /// # Safety
+  /// `handle` must be a valid ManyMatrixClient pointer.
+  FfiResult manymatrix_room_member_profiles(
+    ffi.Pointer<ManyMatrixClient> handle,
+    ffi.Pointer<ffi.Char> room_id,
+  ) {
+    return _manymatrix_room_member_profiles(
+      handle,
+      room_id,
+    );
+  }
+
+  late final _manymatrix_room_member_profilesPtr = _lookup<
+      ffi.NativeFunction<
+          FfiResult Function(ffi.Pointer<ManyMatrixClient>,
+              ffi.Pointer<ffi.Char>)>>('manymatrix_room_member_profiles');
+  late final _manymatrix_room_member_profiles =
+      _manymatrix_room_member_profilesPtr.asFunction<
+          FfiResult Function(
+              ffi.Pointer<ManyMatrixClient>, ffi.Pointer<ffi.Char>)>();
+
   /// Get stable room identity details as JSON.
   ///
   /// # Safety

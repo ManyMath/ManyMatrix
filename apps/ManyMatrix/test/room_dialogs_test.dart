@@ -765,6 +765,7 @@ void main() {
               sender: '@bob:example.org',
               body: 'Older update',
               timestamp: now - 60000,
+              senderName: 'Bob Builder',
             ),
           ),
           RoomSummary(
@@ -785,6 +786,11 @@ void main() {
         lessThan(tester.getTopLeft(find.text('Alpha room')).dy),
       );
       expect(find.text('You: Latest update'), findsOneWidget);
+      expect(find.text('Bob Builder: Older update'), findsOneWidget);
+
+      await _enterField(tester, find.byType(MTextField).first, 'Builder');
+      expect(find.text('Alpha room'), findsOneWidget);
+      expect(find.text('Beta room'), findsNothing);
 
       await _enterField(tester, find.byType(MTextField).first, 'Alpha');
       expect(find.text('Alpha room'), findsOneWidget);

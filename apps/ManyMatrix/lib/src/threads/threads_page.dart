@@ -6,6 +6,7 @@ import 'package:manyui/manyui.dart';
 import 'package:manyui_hooks/manyui_hooks.dart';
 
 import '../matrix/matrix_display.dart';
+import '../matrix/providers.dart';
 import '../matrix/thread_timeline.dart';
 import '../rooms/room_tile.dart';
 
@@ -211,14 +212,15 @@ class ThreadsPage extends HookConsumerWidget {
   }
 }
 
-class _ThreadTile extends StatelessWidget {
+class _ThreadTile extends ConsumerWidget {
   const _ThreadTile({required this.thread, required this.onTap});
 
   final ThreadSummary thread;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final names = ref.watch(roomMemberNamesProvider(thread.roomId)).valueOrNull;
     final theme = MTheme.of(context);
     final latest = thread.latestReply;
     final unread = (thread.unreadCount ?? 0) > 0;
@@ -266,13 +268,13 @@ class _ThreadTile extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Text(
-              '${thread.roomName} / ${matrixUserDisplayName(thread.root.sender)} / $replies',
+              '${thread.roomName} / ${memberName(thread.root.sender, names)} / $replies',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
             if (latest != null)
               Text(
-                '${matrixUserDisplayName(latest.sender)}: ${latest.body}',
+                '${memberName(latest.sender, names)}: ${latest.body}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.typography.caption.copyWith(

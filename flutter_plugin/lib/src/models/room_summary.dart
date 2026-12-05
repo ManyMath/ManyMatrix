@@ -43,21 +43,27 @@ class LastMessage {
   final String body;
   final int timestamp;
 
+  /// The sender's display name in the room, when they have one.
+  final String? senderName;
+
   LastMessage({
     required this.sender,
     required this.body,
     required this.timestamp,
+    this.senderName,
   });
 
   factory LastMessage.fromJson(Map<String, dynamic> json) => LastMessage(
         sender: json['sender'] as String,
         body: json['body'] as String,
         timestamp: json['timestamp'] as int,
+        senderName: json['sender_name'] as String?,
       );
 
   Map<String, dynamic> toJson() => {
         'sender': sender,
         'body': body,
         'timestamp': timestamp,
+        'sender_name': senderName,
       };
 }

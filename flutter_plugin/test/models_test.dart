@@ -88,6 +88,23 @@ void main() {
       expect(json['body'], 'Hello');
       expect(json['timestamp'], 100);
     });
+
+    test('carries the sender display name when there is one', () {
+      final named = LastMessage.fromJson({
+        'sender': '@bob:matrix.org',
+        'body': 'Hi',
+        'timestamp': 1,
+        'sender_name': 'Bob Builder',
+      });
+      expect(named.senderName, 'Bob Builder');
+      expect(named.toJson()['sender_name'], 'Bob Builder');
+      final unnamed = LastMessage.fromJson({
+        'sender': '@bob:matrix.org',
+        'body': 'Hi',
+        'timestamp': 1,
+      });
+      expect(unnamed.senderName, isNull);
+    });
   });
 
   group('MessageEvent', () {

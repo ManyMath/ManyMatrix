@@ -838,7 +838,8 @@ bool _roomMatches(RoomSummary room, String query) {
       room.roomId.toLowerCase().contains(query) ||
       (preview != null &&
           (preview.body.toLowerCase().contains(query) ||
-              preview.sender.toLowerCase().contains(query)));
+              preview.sender.toLowerCase().contains(query) ||
+              (preview.senderName?.toLowerCase().contains(query) ?? false)));
 }
 
 bool _inviteMatches(RoomInvite invite, String query) {
