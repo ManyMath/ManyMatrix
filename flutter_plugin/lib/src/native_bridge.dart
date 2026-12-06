@@ -177,6 +177,10 @@ class ManyMatrixBridge implements ffi.Finalizable {
         return _execWithHandleAndOneString(bindings, method, args);
       case 'set_room_invite_power_level':
         return _execWithHandleAndTwoStrings(bindings, method, args);
+      case 'set_room_name':
+        return _execWithHandleAndTwoStrings(bindings, method, args);
+      case 'set_room_topic':
+        return _execWithHandleAndTwoStrings(bindings, method, args);
       case 'send_text':
         return _execWithHandleAndTwoStrings(bindings, method, args);
       case 'send_html':
@@ -450,6 +454,12 @@ class ManyMatrixBridge implements ffi.Finalizable {
             s1.cast(),
             s2.cast(),
           );
+        case 'set_room_name':
+          result =
+              bindings.manymatrix_set_room_name(handle, s1.cast(), s2.cast());
+        case 'set_room_topic':
+          result =
+              bindings.manymatrix_set_room_topic(handle, s1.cast(), s2.cast());
         case 'send_text':
           result = bindings.manymatrix_send_text(handle, s1.cast(), s2.cast());
         case 'send_notice':
@@ -1260,6 +1270,16 @@ class ManyMatrixBridge implements ffi.Finalizable {
         'userPowerLevels': userPowerLevels,
       }),
     });
+  }
+
+  /// Set the room's name. An empty name removes it.
+  Future<void> setRoomName(String roomId, String name) async {
+    await _call('set_room_name', {'s1': roomId, 's2': name});
+  }
+
+  /// Set the room's topic. An empty topic removes it.
+  Future<void> setRoomTopic(String roomId, String topic) async {
+    await _call('set_room_topic', {'s1': roomId, 's2': topic});
   }
 
   /// Check whether a room has encryption enabled.

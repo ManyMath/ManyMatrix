@@ -11,11 +11,14 @@ import 'package:manymatrix_app/src/matrix/providers.dart';
 import 'package:manymatrix_app/src/room_info/room_info_page.dart';
 
 /// Minimal fake for RoomInfoPage's MatrixService calls.
-class _FakeModerationService implements MatrixService {
+class _FakeModerationService implements MatrixService, RoomSettingsService {
   _FakeModerationService({
     this.roomEncrypted = false,
     this.enableEncryptionResult,
+    this.topic,
   });
+
+  final String? topic;
 
   final List<({String userId, String? reason})> kicked =
       <({String userId, String? reason})>[];
@@ -141,6 +144,7 @@ class _FakeModerationService implements MatrixService {
     roomId: roomId,
     canonicalAlias: '#test:example.org',
     altAliases: const <String>['#general:example.org'],
+    topic: topic,
   );
 
   @override
@@ -159,6 +163,17 @@ class _FakeModerationService implements MatrixService {
 
   @override
   Future<void> redact(String roomId, String eventId, {String? reason}) async {}
+
+  final List<String> names = <String>[];
+  final List<String> topics = <String>[];
+
+  @override
+  Future<void> setRoomName(String roomId, String name) async => names.add(name);
+
+  @override
+  Future<void> setRoomTopic(String roomId, String topic) async =>
+      topics.add(topic);
+
   @override
   void dispose() {}
 }
@@ -194,6 +209,90 @@ Widget _app(
 }
 
 void main() {
+  group('editing the room', () {
+    RoomModerationRights rightsAt(int level) =>
+        RoomModerationRights.fromPowerLevelsJson(<String, dynamic>{
+          'currentUserPowerLevel': level,
+          'usersDefault': 0,
+          'stateDefault': 50,
+          'events': const <String, dynamic>{'m.room.topic': 0},
+        });
+
+    testWidgets('saves a new name and topic', (tester) async {
+      final service = _FakeModerationService(topic: 'Old topic');
+      await tester.pumpWidget(
+        _app(
+          service,
+          const ['@alice:example.org'],
+          currentUserId: '@alice:example.org',
+          rights: rightsAt(100),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(MButton, 'Edit'));
+      await tester.pumpAndSettle();
+      final fields = find.byType(EditableText);
+      expect(fields, findsNWidgets(2));
+      await tester.enterText(fields.first, '  Lunch club ');
+      await tester.enterText(fields.last, 'Fridays at noon');
+      await tester.tap(find.widgetWithText(MButton, 'Save'));
+      await tester.pumpAndSettle();
+
+      expect(service.names, <String>['Lunch club']);
+      expect(service.topics, <String>['Fridays at noon']);
+      expect(find.text('Edit room'), findsNothing);
+    });
+
+    testWidgets('offers only the topic when the name needs a higher level', (
+      tester,
+    ) async {
+      final rights = rightsAt(0);
+      expect(rights.canSetName, isFalse);
+      expect(rights.canSetTopic, isTrue);
+      final service = _FakeModerationService(topic: 'Old topic');
+      await tester.pumpWidget(
+        _app(
+          service,
+          const ['@alice:example.org'],
+          currentUserId: '@alice:example.org',
+          rights: rights,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(MButton, 'Edit'));
+      await tester.pumpAndSettle();
+      expect(find.byType(EditableText), findsOneWidget);
+      await tester.tap(find.widgetWithText(MButton, 'Save'));
+      await tester.pumpAndSettle();
+      expect(service.names, isEmpty);
+      expect(service.topics, isEmpty);
+    });
+
+    testWidgets('is not offered without the power to change either', (
+      tester,
+    ) async {
+      final rights = RoomModerationRights.fromPowerLevelsJson(
+        const <String, dynamic>{
+          'currentUserPowerLevel': 0,
+          'usersDefault': 0,
+          'stateDefault': 50,
+        },
+      );
+      await tester.pumpWidget(
+        _app(
+          _FakeModerationService(),
+          const ['@alice:example.org'],
+          currentUserId: '@alice:example.org',
+          rights: rights,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(MButton, 'Edit'), findsNothing);
+    });
+  });
+
   testWidgets('members are listed by display name with their user ID', (
     tester,
   ) async {
@@ -257,8 +356,11 @@ void main() {
   });
 
   group('RoomInfoPage room identity', () {
-    testWidgets('shows room id and aliases', (tester) async {
-      final service = _FakeModerationService(roomEncrypted: true);
+    testWidgets('shows topic, room id and aliases', (tester) async {
+      final service = _FakeModerationService(
+        roomEncrypted: true,
+        topic: 'Food and music for Friday',
+      );
       await tester.pumpWidget(
         _app(service, const [
           '@alice:example.org',
@@ -267,13 +369,16 @@ void main() {
       await tester.pump();
 
       expect(find.text('Identity'), findsOneWidget);
+      expect(find.text('Topic'), findsOneWidget);
+      expect(find.text('Food and music for Friday'), findsOneWidget);
       expect(find.text('!room:example.org'), findsOneWidget);
       expect(find.text('#test:example.org'), findsOneWidget);
       expect(
         find.text('#test:example.org, #general:example.org'),
         findsOneWidget,
       );
-      expect(find.textContaining('Create an alias'), findsOneWidget);
+      // The app cannot create aliases, so it does not suggest doing so.
+      expect(find.textContaining('alias such as'), findsNothing);
     });
   });
 

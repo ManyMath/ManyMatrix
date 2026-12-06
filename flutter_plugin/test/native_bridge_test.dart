@@ -122,6 +122,19 @@ void main() {
     );
   });
 
+  test('ManyMatrixBridge exposes room name and topic setters', () {
+    void acceptsRoomEdit(Future<void> Function(ManyMatrixBridge) edit) {
+      expect(edit, isA<Future<void> Function(ManyMatrixBridge)>());
+    }
+
+    acceptsRoomEdit(
+      (bridge) => bridge.setRoomName('!room:example.org', 'Lunch'),
+    );
+    acceptsRoomEdit(
+      (bridge) => bridge.setRoomTopic('!room:example.org', 'Fridays'),
+    );
+  });
+
   test('native error mapper returns structured exception types', () {
     final serde = manyMatrixExceptionForNativeError(
       'invalid content_json: expected value',

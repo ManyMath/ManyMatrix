@@ -1418,6 +1418,16 @@ class ManyMatrixBridge {
     });
   }
 
+  /// Set the room's name. An empty name removes it.
+  Future<void> setRoomName(String roomId, String name) async {
+    await _call('rooms.set_name', {'room_id': roomId, 'text': name});
+  }
+
+  /// Set the room's topic. An empty topic removes it.
+  Future<void> setRoomTopic(String roomId, String topic) async {
+    await _call('rooms.set_topic', {'room_id': roomId, 'text': topic});
+  }
+
   Future<bool> isRoomEncrypted(String roomId) async {
     final result = await _call('e2ee.is_encrypted', {'room_id': roomId});
     return result['encrypted'] as bool;

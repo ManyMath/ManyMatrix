@@ -122,6 +122,9 @@ pub struct RoomDetails {
     pub room_id: String,
     pub canonical_alias: Option<String>,
     pub alt_aliases: Vec<String>,
+    /// The room's topic, when one is set.
+    #[serde(default)]
+    pub topic: Option<String>,
 }
 
 /// Summary of an invited room before the user accepts or declines.

@@ -33,9 +33,10 @@ class ChatPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final name = ref.watch(roomDisplayNameProvider(roomId)) ?? roomName;
     return MScaffold(
       header: MAppHeader(
-        title: roomName,
+        title: name,
         leading: MIconButton(
           icon: MIconData.chevronLeft,
           label: 'Back to rooms',
@@ -53,7 +54,7 @@ class ChatPage extends ConsumerWidget {
             onPressed: () => Navigator.of(context).push(
               PageRouteBuilder<void>(
                 pageBuilder: (context, animation, secondaryAnimation) =>
-                    RoomInfoPage(roomId: roomId, roomName: roomName),
+                    RoomInfoPage(roomId: roomId, roomName: name),
               ),
             ),
           ),
@@ -198,12 +199,7 @@ class ChatView extends HookConsumerWidget {
 
     String? roomName;
     if (showRoomHeader) {
-      roomName = ref
-          .watch(roomListProvider)
-          .valueOrNull
-          ?.where((room) => room.roomId == roomId)
-          .map((room) => room.displayName)
-          .firstOrNull;
+      roomName = ref.watch(roomDisplayNameProvider(roomId));
     }
 
     String threadRootIdFor(MessageEvent message) =>

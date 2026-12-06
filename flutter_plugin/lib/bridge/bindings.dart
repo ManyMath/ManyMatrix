@@ -2003,6 +2003,60 @@ class ManyMatrixBindings {
           FfiResult Function(
               ffi.Pointer<ManyMatrixClient>, ffi.Pointer<ffi.Char>)>();
 
+  /// Set a room's name; an empty name removes it.
+  ///
+  /// # Safety
+  /// `handle` must be a valid ManyMatrixClient pointer.
+  FfiResult manymatrix_set_room_name(
+    ffi.Pointer<ManyMatrixClient> handle,
+    ffi.Pointer<ffi.Char> room_id,
+    ffi.Pointer<ffi.Char> name,
+  ) {
+    return _manymatrix_set_room_name(
+      handle,
+      room_id,
+      name,
+    );
+  }
+
+  late final _manymatrix_set_room_namePtr = _lookup<
+      ffi.NativeFunction<
+          FfiResult Function(
+              ffi.Pointer<ManyMatrixClient>,
+              ffi.Pointer<ffi.Char>,
+              ffi.Pointer<ffi.Char>)>>('manymatrix_set_room_name');
+  late final _manymatrix_set_room_name =
+      _manymatrix_set_room_namePtr.asFunction<
+          FfiResult Function(ffi.Pointer<ManyMatrixClient>,
+              ffi.Pointer<ffi.Char>, ffi.Pointer<ffi.Char>)>();
+
+  /// Set a room's topic; an empty topic removes it.
+  ///
+  /// # Safety
+  /// `handle` must be a valid ManyMatrixClient pointer.
+  FfiResult manymatrix_set_room_topic(
+    ffi.Pointer<ManyMatrixClient> handle,
+    ffi.Pointer<ffi.Char> room_id,
+    ffi.Pointer<ffi.Char> topic,
+  ) {
+    return _manymatrix_set_room_topic(
+      handle,
+      room_id,
+      topic,
+    );
+  }
+
+  late final _manymatrix_set_room_topicPtr = _lookup<
+      ffi.NativeFunction<
+          FfiResult Function(
+              ffi.Pointer<ManyMatrixClient>,
+              ffi.Pointer<ffi.Char>,
+              ffi.Pointer<ffi.Char>)>>('manymatrix_set_room_topic');
+  late final _manymatrix_set_room_topic =
+      _manymatrix_set_room_topicPtr.asFunction<
+          FfiResult Function(ffi.Pointer<ManyMatrixClient>,
+              ffi.Pointer<ffi.Char>, ffi.Pointer<ffi.Char>)>();
+
   /// Get stable room identity details as JSON.
   ///
   /// # Safety

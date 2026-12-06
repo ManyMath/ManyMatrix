@@ -921,6 +921,28 @@ struct FfiResult manymatrix_ban(struct ManyMatrixClient *handle,
  struct FfiResult manymatrix_room_members(struct ManyMatrixClient *handle, const char *room_id);
 
 /**
+ * Set a room's name; an empty name removes it.
+ *
+ * # Safety
+ * `handle` must be a valid ManyMatrixClient pointer.
+ */
+
+struct FfiResult manymatrix_set_room_name(struct ManyMatrixClient *handle,
+                                          const char *room_id,
+                                          const char *name);
+
+/**
+ * Set a room's topic; an empty topic removes it.
+ *
+ * # Safety
+ * `handle` must be a valid ManyMatrixClient pointer.
+ */
+
+struct FfiResult manymatrix_set_room_topic(struct ManyMatrixClient *handle,
+                                           const char *room_id,
+                                           const char *topic);
+
+/**
  * Get the profiles of everyone in a room's member list as a JSON array of
  * RoomMemberProfile objects.
  *

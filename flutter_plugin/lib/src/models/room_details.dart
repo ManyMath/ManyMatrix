@@ -3,11 +3,15 @@ class RoomDetails {
     required this.roomId,
     this.canonicalAlias,
     this.altAliases = const <String>[],
+    this.topic,
   });
 
   final String roomId;
   final String? canonicalAlias;
   final List<String> altAliases;
+
+  /// The room's topic, when one is set.
+  final String? topic;
 
   factory RoomDetails.fromJson(Map<String, dynamic> json) {
     return RoomDetails(
@@ -15,6 +19,7 @@ class RoomDetails {
       canonicalAlias: json['canonical_alias'] as String?,
       altAliases: (json['alt_aliases'] as List<dynamic>? ?? const <dynamic>[])
           .cast<String>(),
+      topic: json['topic'] as String?,
     );
   }
 
@@ -22,6 +27,7 @@ class RoomDetails {
         'room_id': roomId,
         'canonical_alias': canonicalAlias,
         'alt_aliases': altAliases,
+        'topic': topic,
       };
 
   List<String> get aliases {

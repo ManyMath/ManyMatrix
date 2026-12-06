@@ -269,6 +269,7 @@ fn room_details_from_room(room: &Room) -> RoomDetails {
             .into_iter()
             .map(|alias| alias.to_string())
             .collect(),
+        topic: room.topic().filter(|topic| !topic.trim().is_empty()),
     }
 }
 
@@ -1906,6 +1907,21 @@ impl ManyMatrixClient {
     pub fn room_topic(&self, room_id: &str) -> Result<Option<String>, Error> {
         let room = self.get_room_parsed(room_id)?;
         Ok(room.topic())
+    }
+
+    /// Set the room's name. An empty name removes it, so clients fall back to
+    /// naming the room after its members.
+    pub async fn set_room_name(&self, room_id: &str, name: &str) -> Result<(), Error> {
+        let room = self.get_room_parsed(room_id)?;
+        room.set_name(name.to_owned()).await?;
+        Ok(())
+    }
+
+    /// Set the room's topic. An empty topic removes it.
+    pub async fn set_room_topic(&self, room_id: &str, topic: &str) -> Result<(), Error> {
+        let room = self.get_room_parsed(room_id)?;
+        room.set_room_topic(topic).await?;
+        Ok(())
     }
 
     /// Get the room's avatar URL (mxc:// URI), or None if not set.

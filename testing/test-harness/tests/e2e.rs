@@ -224,6 +224,33 @@ async fn login_names_the_session_after_the_app(kind: ServerKind) -> Result<()> {
 
 test_harness::e2e_test!(login_names_the_session_after_the_app);
 
+/// Room details carry the topic the room was created with.
+async fn room_details_include_the_topic(kind: ServerKind) -> Result<()> {
+    let server = TestHomeserver::start(kind).await?;
+    let run_result: Result<()> = async {
+        let user = server.register_user("topic_owner", "password1").await?;
+        let store_dir = tempfile::tempdir()?;
+        let client = ManyMatrixClient::new(server.base_url(), store_dir.path()).await?;
+        client.login(&user.localpart, "password1").await?;
+        let room_id = client
+            .create_room(CreateRoomOptions {
+                name: Some("Launch party".into()),
+                topic: Some("Food and music for Friday".into()),
+                ..Default::default()
+            })
+            .await?;
+        client.sync_once().await?;
+
+        let details = client.room_details(&room_id)?;
+        assert_eq!(details.topic.as_deref(), Some("Food and music for Friday"));
+        Ok(())
+    }
+    .await;
+    server.finish(run_result).await
+}
+
+test_harness::e2e_test!(room_details_include_the_topic);
+
 /// Members are named by their display names: in the member profiles and as
 /// the sender of a room's latest message.
 async fn members_carry_display_names(kind: ServerKind) -> Result<()> {
@@ -278,6 +305,57 @@ async fn members_carry_display_names(kind: ServerKind) -> Result<()> {
 }
 
 test_harness::e2e_test!(members_carry_display_names);
+
+/// The room's creator can rename it and change its topic; a member at the
+/// default power level cannot.
+async fn room_name_and_topic_can_be_edited(kind: ServerKind) -> Result<()> {
+    let server = TestHomeserver::start(kind).await?;
+    let run_result: Result<()> = async {
+        let alice_reg = server.register_user("alice_edit", "password1").await?;
+        let bob_reg = server.register_user("bob_edit", "password2").await?;
+
+        let alice_store = tempfile::tempdir()?;
+        let alice = ManyMatrixClient::new(server.base_url(), alice_store.path()).await?;
+        alice.login(&alice_reg.localpart, "password1").await?;
+        let room_id = alice
+            .create_room(CreateRoomOptions {
+                name: Some("Before".into()),
+                invite: vec![bob_reg.user_id.clone()],
+                ..Default::default()
+            })
+            .await?;
+        alice.sync_once().await?;
+
+        alice.set_room_name(&room_id, "Lunch club").await?;
+        alice.set_room_topic(&room_id, "Fridays at noon").await?;
+        alice.sync_once().await?;
+        assert_eq!(alice.room_name(&room_id)?.as_deref(), Some("Lunch club"));
+        assert_eq!(
+            alice.room_topic(&room_id)?.as_deref(),
+            Some("Fridays at noon")
+        );
+
+        let bob_store = tempfile::tempdir()?;
+        let bob = ManyMatrixClient::new(server.base_url(), bob_store.path()).await?;
+        bob.login(&bob_reg.localpart, "password2").await?;
+        bob.sync_once().await?;
+        bob.join_room(&room_id).await?;
+        bob.sync_once().await?;
+        assert_eq!(
+            bob.room_topic(&room_id)?.as_deref(),
+            Some("Fridays at noon")
+        );
+        assert!(
+            bob.set_room_name(&room_id, "Taken over").await.is_err(),
+            "the homeserver refuses a rename below the required level"
+        );
+        Ok(())
+    }
+    .await;
+    server.finish(run_result).await
+}
+
+test_harness::e2e_test!(room_name_and_topic_can_be_edited);
 
 /// A TCP relay to the homeserver that can drop every connection, current and
 /// new, to stand in for a network outage.

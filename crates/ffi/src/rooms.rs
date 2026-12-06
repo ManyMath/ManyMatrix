@@ -302,6 +302,44 @@ pub unsafe extern "C" fn manymatrix_room_members(
     }
 }
 
+/// Set a room's name; an empty name removes it.
+///
+/// # Safety
+/// `handle` must be a valid ManyMatrixClient pointer.
+#[no_mangle]
+pub unsafe extern "C" fn manymatrix_set_room_name(
+    handle: *mut ManyMatrixClient,
+    room_id: *const c_char,
+    name: *const c_char,
+) -> FfiResult {
+    let client = ffi_try!(client_from_handle(handle));
+    let room_id = ffi_try!(str_from_ptr(room_id));
+    let name = ffi_try!(str_from_ptr(name));
+    match RUNTIME.block_on(client.set_room_name(room_id, name)) {
+        Ok(()) => FfiResult::success_void(),
+        Err(e) => FfiResult::error_from(&e),
+    }
+}
+
+/// Set a room's topic; an empty topic removes it.
+///
+/// # Safety
+/// `handle` must be a valid ManyMatrixClient pointer.
+#[no_mangle]
+pub unsafe extern "C" fn manymatrix_set_room_topic(
+    handle: *mut ManyMatrixClient,
+    room_id: *const c_char,
+    topic: *const c_char,
+) -> FfiResult {
+    let client = ffi_try!(client_from_handle(handle));
+    let room_id = ffi_try!(str_from_ptr(room_id));
+    let topic = ffi_try!(str_from_ptr(topic));
+    match RUNTIME.block_on(client.set_room_topic(room_id, topic)) {
+        Ok(()) => FfiResult::success_void(),
+        Err(e) => FfiResult::error_from(&e),
+    }
+}
+
 /// Get the profiles of everyone in a room's member list as a JSON array of
 /// RoomMemberProfile objects.
 ///

@@ -2,8 +2,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:manyui/manyui.dart';
+import 'package:manyui_hooks/manyui_hooks.dart';
 import 'package:manymatrix/manymatrix.dart';
 
+import '../matrix/bridge_service.dart';
 import '../matrix/providers.dart';
 import '../matrix/matrix_display.dart';
 
@@ -25,6 +27,7 @@ class RoomInfoPage extends HookConsumerWidget {
     final currentUserId = ref.watch(currentUserIdProvider);
     final members = ref.watch(roomMembersProvider(roomId));
     final rights = ref.watch(roomModerationRightsProvider(roomId));
+    final name = ref.watch(roomDisplayNameProvider(roomId)) ?? roomName;
     final leaving = useState(false);
     final leaveError = useState<Object?>(null);
 
@@ -32,7 +35,7 @@ class RoomInfoPage extends HookConsumerWidget {
       if (leaving.value) return;
       final confirmed = await showMConfirmDialog(
         context,
-        title: 'Leave "$roomName"?',
+        title: 'Leave "$name"?',
         message:
             'You will stop receiving messages from this room. You may need another invitation to return.',
         confirmLabel: 'Leave room',
@@ -66,7 +69,7 @@ class RoomInfoPage extends HookConsumerWidget {
 
     return MScaffold(
       header: MAppHeader(
-        title: roomName,
+        title: name,
         subtitle: 'Room info',
         leading: MButton(
           variant: MButtonVariant.ghost,
@@ -99,7 +102,7 @@ class RoomInfoPage extends HookConsumerWidget {
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
             sliver: SliverToBoxAdapter(
-              child: _RoomIdentitySection(roomId: roomId),
+              child: _RoomIdentitySection(roomId: roomId, roomName: name),
             ),
           ),
           SliverPadding(
@@ -174,13 +177,19 @@ class RoomInfoPage extends HookConsumerWidget {
 }
 
 class _RoomIdentitySection extends ConsumerWidget {
-  const _RoomIdentitySection({required this.roomId});
+  const _RoomIdentitySection({required this.roomId, required this.roomName});
 
   final String roomId;
+  final String roomName;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final details = ref.watch(roomDetailsProvider(roomId));
+    final rights = ref.watch(roomModerationRightsProvider(roomId)).valueOrNull;
+    final canEdit =
+        ref.watch(matrixServiceProvider) is RoomSettingsService &&
+        rights != null &&
+        (rights.canSetName || rights.canSetTopic);
 
     return MInsetPanel(
       padding: const EdgeInsets.all(12),
@@ -212,28 +221,59 @@ class _RoomIdentitySection extends ConsumerWidget {
             ),
           ],
         ),
-        data: (details) => _RoomIdentityDetails(details: details),
+        data: (details) => _RoomIdentityDetails(
+          details: details,
+          onEdit: canEdit
+              ? () => showMDialog<void>(
+                  context,
+                  semanticLabel: 'Edit room',
+                  builder: (context) => _EditRoomDialogBody(
+                    roomId: roomId,
+                    name: roomName,
+                    topic: details.topic ?? '',
+                    canSetName: rights.canSetName,
+                    canSetTopic: rights.canSetTopic,
+                  ),
+                )
+              : null,
+        ),
       ),
     );
   }
 }
 
 class _RoomIdentityDetails extends StatelessWidget {
-  const _RoomIdentityDetails({required this.details});
+  const _RoomIdentityDetails({required this.details, this.onEdit});
 
   final RoomDetails details;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
-    final theme = MTheme.of(context);
     final aliases = details.aliases;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        const MSectionHeader(title: 'Identity'),
+        MSectionHeader(
+          title: 'Identity',
+          actions: <Widget>[
+            if (onEdit != null)
+              MButton(
+                variant: MButtonVariant.ghost,
+                size: MButtonSize.sm,
+                onPressed: onEdit,
+                semanticLabel: 'Edit room name and topic',
+                child: const Text('Edit'),
+              ),
+          ],
+        ),
         const SizedBox(height: 12),
+        if (details.topic case final topic?) ...<Widget>[
+          _IdentityRow(label: 'Topic', value: topic, maxLines: 6),
+          const SizedBox(height: 8),
+        ],
         _IdentityRow(label: 'Room ID', value: details.roomId),
         const SizedBox(height: 8),
         if (details.canonicalAlias != null)
@@ -246,14 +286,125 @@ class _RoomIdentityDetails extends StatelessWidget {
           value: aliases.isEmpty ? 'No aliases registered' : aliases.join(', '),
           muted: aliases.isEmpty,
         ),
-        const SizedBox(height: 12),
-        Text(
-          'Create an alias such as #name:server on the homeserver, then set it as the main alias for this room.',
-          style: theme.typography.caption.copyWith(
-            color: theme.colors.mutedForeground,
-          ),
-        ),
       ],
+    );
+  }
+}
+
+/// Name and topic, each editable only when the user's power level allows
+/// it. Saves only what changed.
+class _EditRoomDialogBody extends HookConsumerWidget {
+  const _EditRoomDialogBody({
+    required this.roomId,
+    required this.name,
+    required this.topic,
+    required this.canSetName,
+    required this.canSetTopic,
+  });
+
+  final String roomId;
+  final String name;
+  final String topic;
+  final bool canSetName;
+  final bool canSetTopic;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final nameController = useMController<String>(name);
+    final topicController = useMController<String>(topic);
+    final nameFocus = useFocusNode();
+    final topicFocus = useFocusNode();
+    final saving = useState(false);
+    final error = useState<String?>(null);
+
+    Future<void> save() async {
+      if (saving.value) return;
+      final newName = nameController.value.trim();
+      final newTopic = topicController.value.trim();
+      final service = ref.read(matrixServiceProvider);
+      if (service is! RoomSettingsService) return;
+      final settings = service as RoomSettingsService;
+      saving.value = true;
+      error.value = null;
+      try {
+        if (canSetName && newName.isNotEmpty && newName != name) {
+          await settings.setRoomName(roomId, newName);
+        }
+        if (canSetTopic && newTopic != topic.trim()) {
+          await settings.setRoomTopic(roomId, newTopic);
+        }
+        if (!context.mounted ||
+            !identical(ref.read(matrixServiceProvider), service)) {
+          return;
+        }
+        ref.invalidate(roomDetailsProvider(roomId));
+        await ref.read(roomListProvider.notifier).refresh();
+        if (context.mounted) Navigator.of(context).pop();
+      } on Object catch (err) {
+        if (context.mounted) {
+          error.value = 'Could not save: ${matrixErrorText(err)}';
+        }
+      } finally {
+        if (context.mounted) saving.value = false;
+      }
+    }
+
+    return PopScope(
+      canPop: !saving.value,
+      child: MDialogContent(
+        title: 'Edit room',
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            if (canSetName) ...<Widget>[
+              MField(
+                label: 'Name',
+                focusNode: nameFocus,
+                enabled: !saving.value,
+                child: MTextField(
+                  controller: nameController,
+                  focusNode: nameFocus,
+                  placeholder: 'Room name',
+                  semanticLabel: 'Room name',
+                  enabled: !saving.value,
+                  onSubmitted: (_) => save(),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+            if (canSetTopic)
+              MField(
+                label: 'Topic',
+                focusNode: topicFocus,
+                enabled: !saving.value,
+                child: MTextField(
+                  controller: topicController,
+                  focusNode: topicFocus,
+                  placeholder: 'What this room is for',
+                  semanticLabel: 'Room topic',
+                  enabled: !saving.value,
+                  onSubmitted: (_) => save(),
+                ),
+              ),
+            if (error.value != null) ...<Widget>[
+              const SizedBox(height: 12),
+              MAlert(variant: MAlertVariant.destructive, message: error.value!),
+            ],
+          ],
+        ),
+        actions: <Widget>[
+          MButton(
+            variant: MButtonVariant.ghost,
+            onPressed: saving.value ? null : () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          MButton(
+            onPressed: saving.value ? null : save,
+            child: Text(saving.value ? 'Saving...' : 'Save'),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -263,11 +414,13 @@ class _IdentityRow extends StatelessWidget {
     required this.label,
     required this.value,
     this.muted = false,
+    this.maxLines = 2,
   });
 
   final String label;
   final String value;
   final bool muted;
+  final int maxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -285,7 +438,7 @@ class _IdentityRow extends StatelessWidget {
         Text(
           value,
           overflow: TextOverflow.ellipsis,
-          maxLines: 2,
+          maxLines: maxLines,
           style: theme.typography.body.copyWith(
             color: muted ? theme.colors.mutedForeground : null,
           ),

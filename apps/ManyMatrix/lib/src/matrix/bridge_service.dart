@@ -169,6 +169,8 @@ class RoomModerationRights {
     required this.banLevel,
     required this.usersDefault,
     this.encryptionLevel = 50,
+    this.nameLevel = 50,
+    this.topicLevel = 50,
     this.userLevels = const <String, int>{},
   });
 
@@ -179,15 +181,17 @@ class RoomModerationRights {
     final users = json['users'];
     final events = json['events'];
     final usersDefault = level(json['usersDefault'], 0);
+    final stateDefault = level(json['stateDefault'], 50);
+    int stateLevel(String type) =>
+        level(events is Map ? events[type] : null, stateDefault);
     return RoomModerationRights(
       ownLevel: level(json['currentUserPowerLevel'], usersDefault),
       kickLevel: level(json['kick'], 50),
       banLevel: level(json['ban'], 50),
       usersDefault: usersDefault,
-      encryptionLevel: level(
-        events is Map ? events['m.room.encryption'] : null,
-        level(json['stateDefault'], 50),
-      ),
+      encryptionLevel: stateLevel('m.room.encryption'),
+      nameLevel: stateLevel('m.room.name'),
+      topicLevel: stateLevel('m.room.topic'),
       userLevels: <String, int>{
         if (users is Map)
           for (final entry in users.entries)
@@ -204,6 +208,10 @@ class RoomModerationRights {
 
   /// Level needed to send `m.room.encryption`, which turns encryption on.
   final int encryptionLevel;
+
+  /// Levels needed to send `m.room.name` and `m.room.topic`.
+  final int nameLevel;
+  final int topicLevel;
   final Map<String, int> userLevels;
 
   int levelOf(String userId) => userLevels[userId] ?? usersDefault;
@@ -215,6 +223,16 @@ class RoomModerationRights {
       ownLevel >= banLevel && ownLevel > levelOf(userId);
 
   bool get canEnableEncryption => ownLevel >= encryptionLevel;
+
+  bool get canSetName => ownLevel >= nameLevel;
+
+  bool get canSetTopic => ownLevel >= topicLevel;
+}
+
+/// Optional room settings edits.
+abstract interface class RoomSettingsService {
+  Future<void> setRoomName(String roomId, String name);
+  Future<void> setRoomTopic(String roomId, String topic);
 }
 
 /// Optional power-level reads. A service without them leaves the decision
@@ -517,6 +535,7 @@ class BridgeMatrixService
         ThreadMatrixService,
         RoomPowerLevelService,
         MemberProfileService,
+        RoomSettingsService,
         SyncHealthService,
         ReactionMatrixService,
         SuspendableMatrixService,
@@ -1161,6 +1180,14 @@ class BridgeMatrixService
   @override
   Future<void> redact(String roomId, String eventId, {String? reason}) =>
       _requireClient.redact(roomId, eventId, reason: reason);
+
+  @override
+  Future<void> setRoomName(String roomId, String name) =>
+      _requireClient.setRoomName(roomId, name);
+
+  @override
+  Future<void> setRoomTopic(String roomId, String topic) =>
+      _requireClient.setRoomTopic(roomId, topic);
 
   @override
   Future<List<RoomMemberProfile>> roomMemberProfiles(String roomId) async {

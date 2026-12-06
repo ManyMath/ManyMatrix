@@ -757,6 +757,16 @@ final roomModerationRightsProvider =
       return (service as RoomPowerLevelService).roomModerationRights(roomId);
     });
 
+/// The room's name as the room list has it, once the list has loaded.
+final roomDisplayNameProvider = Provider.family<String?, String>((ref, roomId) {
+  return ref
+      .watch(roomListProvider)
+      .valueOrNull
+      ?.where((room) => room.roomId == roomId)
+      .map((room) => room.displayName)
+      .firstOrNull;
+});
+
 /// Stable identity details for a room, fetched on demand (room-info view).
 final roomDetailsProvider = FutureProvider.family<RoomDetails, String>((
   ref,
