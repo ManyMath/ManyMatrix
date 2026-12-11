@@ -1317,6 +1317,17 @@ class ManyMatrixBridge {
     return result['user_id'] as String?;
   }
 
+  /// The signed-in user's display name, or null when they have not set one.
+  Future<String?> ownDisplayName() async {
+    final result = await _call('profile.display_name', {});
+    return result['display_name'] as String?;
+  }
+
+  /// Set the signed-in user's display name. An empty name removes it.
+  Future<void> setOwnDisplayName(String name) async {
+    await _call('profile.set_display_name', {'display_name': name});
+  }
+
   Future<String> createRoom({String? name, String? topic}) async {
     final result = await _call('rooms.create', {'name': name, 'topic': topic});
     return result['room_id'] as String;

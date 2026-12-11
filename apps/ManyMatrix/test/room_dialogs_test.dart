@@ -269,6 +269,21 @@ Widget _app(FakeMatrixService service) {
   );
 }
 
+class _ProfileMatrixService extends FakeMatrixService
+    implements ProfileService {
+  String? name;
+  final List<String> saved = <String>[];
+
+  @override
+  Future<String?> ownDisplayName() async => name;
+
+  @override
+  Future<void> setOwnDisplayName(String value) async {
+    saved.add(value);
+    name = value.isEmpty ? null : value;
+  }
+}
+
 class _FlakyMatrixService extends FakeMatrixService
     implements SyncHealthService {
   final _changes = StreamController<bool>.broadcast();
@@ -687,6 +702,39 @@ void main() {
       await tester.pump();
 
       expect(service.declinedRooms, <String>['!invite:example.org']);
+    });
+  });
+
+  group('display name', () {
+    testWidgets('can be set from the accounts dialog', (tester) async {
+      final service = _ProfileMatrixService();
+      await _pumpToRooms(tester, service);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: find.byType(MAvatar), matching: find.text('A')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.bySemanticsLabel('Accounts').first);
+      await tester.pumpAndSettle();
+      final field = _fieldLabeled('Display name');
+      expect(field, findsOneWidget);
+      expect(
+        tester
+            .widget<MButton>(find.widgetWithText(MButton, 'Save name'))
+            .onPressed,
+        isNull,
+      );
+
+      await _enterField(tester, field, ' Zed Shaw ');
+      await tester.tap(find.widgetWithText(MButton, 'Save name'));
+      await tester.pumpAndSettle();
+
+      expect(service.saved, <String>['Zed Shaw']);
+      expect(
+        find.descendant(of: find.byType(MAvatar), matching: find.text('Z')),
+        findsOneWidget,
+      );
     });
   });
 

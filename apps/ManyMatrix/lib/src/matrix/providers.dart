@@ -716,6 +716,15 @@ final roomInvitesProvider =
     );
 
 /// Joined member user IDs for a room, fetched on demand (room-info view).
+/// The signed-in user's display name, or null when they have not set one or
+/// the service cannot read it.
+final ownDisplayNameProvider = FutureProvider.autoDispose<String?>((ref) {
+  final service = ref.watch(matrixServiceProvider);
+  ref.watch(currentUserIdProvider);
+  if (service is! ProfileService) return null;
+  return (service as ProfileService).ownDisplayName();
+});
+
 /// Whether the background sync is retrying after losing the connection.
 final syncReconnectingProvider = StreamProvider<bool>((ref) async* {
   final service = ref.watch(matrixServiceProvider);

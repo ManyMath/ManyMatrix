@@ -2,9 +2,11 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:manyui/manyui.dart';
+import 'package:manyui_hooks/manyui_hooks.dart';
 
 import '../login/login_page.dart';
 import '../matrix/account.dart';
+import '../matrix/bridge_service.dart';
 import '../matrix/auth.dart';
 import '../matrix/providers.dart';
 import '../matrix/matrix_display.dart';
@@ -17,6 +19,109 @@ Future<void> showAccountsDialog(BuildContext context) {
   );
 }
 
+/// The signed-in user's display name, which other people see in rooms.
+class _DisplayNameSection extends ConsumerWidget {
+  const _DisplayNameSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final name = ref.watch(ownDisplayNameProvider);
+    return name.when(
+      loading: () => const MLoadingState(message: 'Loading your profile'),
+      error: (error, _) => MAlert(
+        variant: MAlertVariant.destructive,
+        message: 'Could not load your display name: ${matrixErrorText(error)}',
+      ),
+      data: (name) => _DisplayNameEditor(key: ValueKey(name), saved: name),
+    );
+  }
+}
+
+class _DisplayNameEditor extends HookConsumerWidget {
+  const _DisplayNameEditor({super.key, required this.saved});
+
+  final String? saved;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = MTheme.of(context);
+    final controller = useMController<String>(saved ?? '');
+    final value = useMControllerValue(controller);
+    final focus = useFocusNode();
+    final saving = useState(false);
+    final error = useState<String?>(null);
+    final userId = ref.watch(currentUserIdProvider);
+    final changed = value.trim() != (saved ?? '');
+
+    Future<void> save() async {
+      if (saving.value || !changed) return;
+      final service = ref.read(matrixServiceProvider);
+      if (service is! ProfileService) return;
+      saving.value = true;
+      error.value = null;
+      try {
+        await (service as ProfileService).setOwnDisplayName(value.trim());
+        if (!context.mounted ||
+            !identical(ref.read(matrixServiceProvider), service)) {
+          return;
+        }
+        ref
+          ..invalidate(ownDisplayNameProvider)
+          ..invalidate(roomMemberNamesProvider);
+        await ref.read(roomListProvider.notifier).refresh();
+      } on Object catch (err) {
+        if (context.mounted) {
+          error.value = 'Could not save: ${matrixErrorText(err)}';
+        }
+      } finally {
+        if (context.mounted) saving.value = false;
+      }
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        MField(
+          label: 'Display name',
+          focusNode: focus,
+          enabled: !saving.value,
+          child: MTextField(
+            controller: controller,
+            focusNode: focus,
+            placeholder: userId == null
+                ? 'Your name'
+                : matrixUserDisplayName(userId),
+            semanticLabel: 'Display name',
+            enabled: !saving.value,
+            onSubmitted: (_) => save(),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'People in your rooms see this name.',
+          style: theme.typography.caption.copyWith(
+            color: theme.colors.mutedForeground,
+          ),
+        ),
+        if (error.value != null) ...<Widget>[
+          const SizedBox(height: 8),
+          MAlert(variant: MAlertVariant.destructive, message: error.value!),
+        ],
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: MButton(
+            size: MButtonSize.sm,
+            onPressed: saving.value || !changed ? null : save,
+            child: Text(saving.value ? 'Saving...' : 'Save name'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _AccountsDialogContent extends ConsumerWidget {
   const _AccountsDialogContent();
 
@@ -27,6 +132,9 @@ class _AccountsDialogContent extends ConsumerWidget {
     final activeId = ref.watch(activeAccountIdProvider);
     final auth = ref.watch(authControllerProvider);
     final busy = auth is AuthAuthenticating || auth is AuthRestoring;
+    final canEditProfile =
+        auth is AuthAuthenticated &&
+        ref.watch(matrixServiceProvider) is ProfileService;
 
     return MDialogContent(
       title: 'Accounts',
@@ -35,6 +143,12 @@ class _AccountsDialogContent extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
+          if (canEditProfile) ...<Widget>[
+            const _DisplayNameSection(),
+            const SizedBox(height: 16),
+            const MSectionHeader(title: 'Saved accounts'),
+            const SizedBox(height: 8),
+          ],
           if (accounts.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),

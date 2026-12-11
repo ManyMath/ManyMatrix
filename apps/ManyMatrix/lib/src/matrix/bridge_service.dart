@@ -229,6 +229,12 @@ class RoomModerationRights {
   bool get canSetTopic => ownLevel >= topicLevel;
 }
 
+/// Optional profile reads and edits for the signed-in user.
+abstract interface class ProfileService {
+  Future<String?> ownDisplayName();
+  Future<void> setOwnDisplayName(String name);
+}
+
 /// Optional room settings edits.
 abstract interface class RoomSettingsService {
   Future<void> setRoomName(String roomId, String name);
@@ -536,6 +542,7 @@ class BridgeMatrixService
         RoomPowerLevelService,
         MemberProfileService,
         RoomSettingsService,
+        ProfileService,
         SyncHealthService,
         ReactionMatrixService,
         SuspendableMatrixService,
@@ -1180,6 +1187,13 @@ class BridgeMatrixService
   @override
   Future<void> redact(String roomId, String eventId, {String? reason}) =>
       _requireClient.redact(roomId, eventId, reason: reason);
+
+  @override
+  Future<String?> ownDisplayName() => _requireClient.ownDisplayName();
+
+  @override
+  Future<void> setOwnDisplayName(String name) =>
+      _requireClient.setOwnDisplayName(name);
 
   @override
   Future<void> setRoomName(String roomId, String name) =>

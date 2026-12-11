@@ -280,6 +280,11 @@ struct RoomIdArgs {
 }
 
 #[derive(Deserialize)]
+struct DisplayNameArgs {
+    display_name: String,
+}
+
+#[derive(Deserialize)]
 struct RoomTextArgs {
     room_id: String,
     text: String,
@@ -654,6 +659,20 @@ pub async fn dispatch(method: &str, args_json: &str) -> Result<serde_json::Value
             let members = client.room_members(&args.room_id).await.map_err(sdk_err)?;
             let members_json = serde_json::to_string(&members).map_err(serde_err)?;
             Ok(serde_json::json!({"members_json": members_json}))
+        }
+        "profile.display_name" => {
+            let client = get_client()?;
+            let name = client.own_display_name().await.map_err(sdk_err)?;
+            Ok(serde_json::json!({"display_name": name}))
+        }
+        "profile.set_display_name" => {
+            let args: DisplayNameArgs = serde_json::from_str(args_json).map_err(serde_err)?;
+            let client = get_client()?;
+            client
+                .set_own_display_name(&args.display_name)
+                .await
+                .map_err(sdk_err)?;
+            Ok(serde_json::json!({}))
         }
         "rooms.set_name" => {
             let args: RoomTextArgs = serde_json::from_str(args_json).map_err(serde_err)?;

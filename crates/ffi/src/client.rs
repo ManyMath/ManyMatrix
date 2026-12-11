@@ -472,6 +472,37 @@ pub unsafe extern "C" fn manymatrix_whoami(handle: *mut ManyMatrixClient) -> Ffi
     }
 }
 
+/// Get the signed-in user's display name, or null data when none is set.
+///
+/// # Safety
+/// `handle` must be a valid ManyMatrixClient pointer.
+#[no_mangle]
+pub unsafe extern "C" fn manymatrix_own_display_name(handle: *mut ManyMatrixClient) -> FfiResult {
+    let client = ffi_try!(client_from_handle(handle));
+    match RUNTIME.block_on(client.own_display_name()) {
+        Ok(Some(name)) => FfiResult::success_string(&name),
+        Ok(None) => FfiResult::success_void(),
+        Err(e) => FfiResult::error_from(&e),
+    }
+}
+
+/// Set the signed-in user's display name; an empty name removes it.
+///
+/// # Safety
+/// `handle` must be a valid ManyMatrixClient pointer.
+#[no_mangle]
+pub unsafe extern "C" fn manymatrix_set_own_display_name(
+    handle: *mut ManyMatrixClient,
+    name: *const c_char,
+) -> FfiResult {
+    let client = ffi_try!(client_from_handle(handle));
+    let name = ffi_try!(str_from_ptr(name));
+    match RUNTIME.block_on(client.set_own_display_name(name)) {
+        Ok(()) => FfiResult::success_void(),
+        Err(e) => FfiResult::error_from(&e),
+    }
+}
+
 /// Check whether a room has encryption enabled.
 ///
 /// Returns "true" or "false" as a string in `FfiResult.data`.

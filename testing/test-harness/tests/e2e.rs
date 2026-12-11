@@ -357,6 +357,52 @@ async fn room_name_and_topic_can_be_edited(kind: ServerKind) -> Result<()> {
 
 test_harness::e2e_test!(room_name_and_topic_can_be_edited);
 
+/// A user sets their own display name, and the people in their rooms see it.
+async fn own_display_name_can_be_set(kind: ServerKind) -> Result<()> {
+    let server = TestHomeserver::start(kind).await?;
+    let run_result: Result<()> = async {
+        let alice_reg = server.register_user("alice_profile", "password1").await?;
+        let bob_reg = server.register_user("bob_profile", "password2").await?;
+
+        let alice_store = tempfile::tempdir()?;
+        let alice = ManyMatrixClient::new(server.base_url(), alice_store.path()).await?;
+        alice.login(&alice_reg.localpart, "password1").await?;
+        let room_id = alice
+            .create_room(CreateRoomOptions {
+                invite: vec![bob_reg.user_id.clone()],
+                ..Default::default()
+            })
+            .await?;
+
+        alice.set_own_display_name("  Ada Lovelace ").await?;
+        assert_eq!(
+            alice.own_display_name().await?.as_deref(),
+            Some("Ada Lovelace")
+        );
+
+        let bob_store = tempfile::tempdir()?;
+        let bob = ManyMatrixClient::new(server.base_url(), bob_store.path()).await?;
+        bob.login(&bob_reg.localpart, "password2").await?;
+        bob.sync_once().await?;
+        bob.join_room(&room_id).await?;
+        bob.sync_once().await?;
+        let profiles = bob.room_member_profiles(&room_id).await?;
+        let alice_profile = profiles
+            .iter()
+            .find(|profile| profile.user_id == alice_reg.user_id)
+            .expect("alice is in the member list");
+        assert_eq!(alice_profile.display_name.as_deref(), Some("Ada Lovelace"));
+
+        alice.set_own_display_name("").await?;
+        assert_eq!(alice.own_display_name().await?, None);
+        Ok(())
+    }
+    .await;
+    server.finish(run_result).await
+}
+
+test_harness::e2e_test!(own_display_name_can_be_set);
+
 /// A TCP relay to the homeserver that can drop every connection, current and
 /// new, to stand in for a network outage.
 struct FlakyRelay {

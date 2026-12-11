@@ -2357,6 +2357,26 @@ impl ManyMatrixClient {
         self.client.user_id().map(|id| id.to_string())
     }
 
+    /// The signed-in user's display name from their profile on the
+    /// homeserver, or None when they have not set one.
+    pub async fn own_display_name(&self) -> Result<Option<String>, Error> {
+        let name = self.client.account().get_display_name().await?;
+        Ok(name
+            .map(|name| name.trim().to_owned())
+            .filter(|name| !name.is_empty()))
+    }
+
+    /// Set the signed-in user's display name. The homeserver also updates it
+    /// in every room they are in. An empty name removes it.
+    pub async fn set_own_display_name(&self, name: &str) -> Result<(), Error> {
+        let name = name.trim();
+        self.client
+            .account()
+            .set_display_name((!name.is_empty()).then_some(name))
+            .await?;
+        Ok(())
+    }
+
     /// Check whether a room has encryption enabled.
     pub async fn is_room_encrypted(&self, room_id: &str) -> Result<bool, Error> {
         let room = self.get_room_parsed(room_id)?;

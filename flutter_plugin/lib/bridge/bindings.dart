@@ -2057,6 +2057,48 @@ class ManyMatrixBindings {
           FfiResult Function(ffi.Pointer<ManyMatrixClient>,
               ffi.Pointer<ffi.Char>, ffi.Pointer<ffi.Char>)>();
 
+  /// Get the signed-in user's display name, or null data when none is set.
+  ///
+  /// # Safety
+  /// `handle` must be a valid ManyMatrixClient pointer.
+  FfiResult manymatrix_own_display_name(
+    ffi.Pointer<ManyMatrixClient> handle,
+  ) {
+    return _manymatrix_own_display_name(
+      handle,
+    );
+  }
+
+  late final _manymatrix_own_display_namePtr = _lookup<
+          ffi
+          .NativeFunction<FfiResult Function(ffi.Pointer<ManyMatrixClient>)>>(
+      'manymatrix_own_display_name');
+  late final _manymatrix_own_display_name = _manymatrix_own_display_namePtr
+      .asFunction<FfiResult Function(ffi.Pointer<ManyMatrixClient>)>();
+
+  /// Set the signed-in user's display name; an empty name removes it.
+  ///
+  /// # Safety
+  /// `handle` must be a valid ManyMatrixClient pointer.
+  FfiResult manymatrix_set_own_display_name(
+    ffi.Pointer<ManyMatrixClient> handle,
+    ffi.Pointer<ffi.Char> name,
+  ) {
+    return _manymatrix_set_own_display_name(
+      handle,
+      name,
+    );
+  }
+
+  late final _manymatrix_set_own_display_namePtr = _lookup<
+      ffi.NativeFunction<
+          FfiResult Function(ffi.Pointer<ManyMatrixClient>,
+              ffi.Pointer<ffi.Char>)>>('manymatrix_set_own_display_name');
+  late final _manymatrix_set_own_display_name =
+      _manymatrix_set_own_display_namePtr.asFunction<
+          FfiResult Function(
+              ffi.Pointer<ManyMatrixClient>, ffi.Pointer<ffi.Char>)>();
+
   /// Get stable room identity details as JSON.
   ///
   /// # Safety

@@ -135,6 +135,19 @@ void main() {
     );
   });
 
+  test('ManyMatrixBridge exposes own display name API', () {
+    void acceptsNameRead(Future<String?> Function(ManyMatrixBridge) read) {
+      expect(read, isA<Future<String?> Function(ManyMatrixBridge)>());
+    }
+
+    void acceptsNameWrite(Future<void> Function(ManyMatrixBridge) write) {
+      expect(write, isA<Future<void> Function(ManyMatrixBridge)>());
+    }
+
+    acceptsNameRead((bridge) => bridge.ownDisplayName());
+    acceptsNameWrite((bridge) => bridge.setOwnDisplayName('Ada'));
+  });
+
   test('native error mapper returns structured exception types', () {
     final serde = manyMatrixExceptionForNativeError(
       'invalid content_json: expected value',

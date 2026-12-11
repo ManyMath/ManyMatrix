@@ -372,6 +372,24 @@ struct FfiResult manymatrix_sync_forever_with_status(struct ManyMatrixClient *ha
  struct FfiResult manymatrix_whoami(struct ManyMatrixClient *handle);
 
 /**
+ * Get the signed-in user's display name, or null data when none is set.
+ *
+ * # Safety
+ * `handle` must be a valid ManyMatrixClient pointer.
+ */
+ struct FfiResult manymatrix_own_display_name(struct ManyMatrixClient *handle);
+
+/**
+ * Set the signed-in user's display name; an empty name removes it.
+ *
+ * # Safety
+ * `handle` must be a valid ManyMatrixClient pointer.
+ */
+
+struct FfiResult manymatrix_set_own_display_name(struct ManyMatrixClient *handle,
+                                                 const char *name);
+
+/**
  * Check whether a room has encryption enabled.
  *
  * Returns "true" or "false" as a string in `FfiResult.data`.

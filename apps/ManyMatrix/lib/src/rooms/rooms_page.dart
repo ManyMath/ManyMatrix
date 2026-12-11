@@ -34,6 +34,7 @@ class RoomsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final userId = ref.watch(currentUserIdProvider);
+    final ownName = ref.watch(ownDisplayNameProvider).valueOrNull;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -95,7 +96,11 @@ class RoomsPage extends ConsumerWidget {
                 semanticLabel: 'Accounts',
                 child: MAvatar(
                   size: 24,
-                  fallback: Text(_accountInitial(userId)),
+                  fallback: Text(
+                    ownName == null
+                        ? _accountInitial(userId)
+                        : nameInitial(ownName),
+                  ),
                 ),
               ),
             ],

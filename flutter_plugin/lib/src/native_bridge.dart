@@ -147,6 +147,10 @@ class ManyMatrixBridge implements ffi.Finalizable {
         return _execHandleOnly(bindings, method, args);
       case 'whoami':
         return _execHandleOnly(bindings, method, args);
+      case 'own_display_name':
+        return _execHandleOnly(bindings, method, args);
+      case 'set_own_display_name':
+        return _execWithHandleAndOneString(bindings, method, args);
       case 'is_room_encrypted':
         return _execWithHandleAndOneString(bindings, method, args);
       case 'create_room':
@@ -311,6 +315,8 @@ class ManyMatrixBridge implements ffi.Finalizable {
         result = bindings.manymatrix_sync_token(handle);
       case 'whoami':
         result = bindings.manymatrix_whoami(handle);
+      case 'own_display_name':
+        result = bindings.manymatrix_own_display_name(handle);
       case 'current_session':
         result = bindings.manymatrix_current_session(handle);
       case 'bootstrap_cross_signing':
@@ -425,6 +431,8 @@ class ManyMatrixBridge implements ffi.Finalizable {
           result = bindings.manymatrix_enable_encryption(handle, s1.cast());
         case 'restore_key_backup':
           result = bindings.manymatrix_restore_key_backup(handle, s1.cast());
+        case 'set_own_display_name':
+          result = bindings.manymatrix_set_own_display_name(handle, s1.cast());
         default:
           throw Exception('Unknown one-string method: $method');
       }
@@ -1158,6 +1166,16 @@ class ManyMatrixBridge implements ffi.Finalizable {
   /// Get the currently logged-in user's Matrix ID.
   Future<String?> whoami() async {
     return await _call('whoami', {}) as String?;
+  }
+
+  /// The signed-in user's display name, or null when they have not set one.
+  Future<String?> ownDisplayName() async {
+    return await _call('own_display_name', {}) as String?;
+  }
+
+  /// Set the signed-in user's display name. An empty name removes it.
+  Future<void> setOwnDisplayName(String name) async {
+    await _call('set_own_display_name', {'s1': name});
   }
 
   /// Create a new room with optional name and topic.
