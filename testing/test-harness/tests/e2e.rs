@@ -529,6 +529,55 @@ async fn membership_changes_reach_the_timeline(kind: ServerKind) -> Result<()> {
 
 test_harness::e2e_test!(membership_changes_reach_the_timeline);
 
+/// A new account can be created with the homeserver's registration token,
+/// and is signed in once it exists. Without the token, or with a wrong one,
+/// sign-up says what is missing.
+async fn accounts_can_be_created_with_a_registration_token(kind: ServerKind) -> Result<()> {
+    let server = TestHomeserver::start(kind).await?;
+    let run_result: Result<()> = async {
+        let Some(token) = server.registration_token().map(str::to_owned) else {
+            eprintln!("{kind:?} takes no registration token; skipping");
+            return Ok(());
+        };
+        let store = tempfile::tempdir()?;
+        let client = ManyMatrixClient::new(server.base_url(), store.path()).await?;
+
+        let missing = client
+            .register("signup_ada", "password1", None)
+            .await
+            .expect_err("the server asks for a token");
+        assert!(
+            missing.to_string().contains("registration token"),
+            "{missing}"
+        );
+        assert!(
+            client
+                .register("signup_ada", "password1", Some("not-the-token"))
+                .await
+                .is_err(),
+            "a wrong token is refused"
+        );
+
+        let session = client
+            .register("signup_ada", "password1", Some(&token))
+            .await?;
+        let user_id = client.current_user_id().expect("signed in after sign-up");
+        assert!(user_id.starts_with("@signup_ada:"), "{user_id}");
+        assert_eq!(session.session.meta.user_id.as_str(), user_id);
+        client.sync_once().await?;
+
+        // The new account signs in like any other.
+        let other_store = tempfile::tempdir()?;
+        let other = ManyMatrixClient::new(server.base_url(), other_store.path()).await?;
+        other.login("signup_ada", "password1").await?;
+        Ok(())
+    }
+    .await;
+    server.finish(run_result).await
+}
+
+test_harness::e2e_test!(accounts_can_be_created_with_a_registration_token);
+
 /// A TCP relay to the homeserver that can drop every connection, current and
 /// new, to stand in for a network outage.
 struct FlakyRelay {

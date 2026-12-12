@@ -688,6 +688,115 @@ impl ManyMatrixClient {
         self.login_with_device_id(username, password, None).await
     }
 
+    /// Create an account on the homeserver and sign in to it.
+    ///
+    /// Completes the homeserver's sign-up steps when they are ones this
+    /// client can do itself: none, or a registration token. Any other step
+    /// (a captcha, terms to accept, an email to confirm) ends with an error
+    /// asking the user to sign up elsewhere.
+    pub async fn register(
+        &self,
+        username: &str,
+        password: &str,
+        registration_token: Option<&str>,
+    ) -> Result<StoredSession, Error> {
+        use matrix_sdk::ruma::api::client::{
+            account::register::v3::Request as RegisterRequest,
+            uiaa::{AuthData, AuthType, Dummy, RegistrationToken},
+        };
+
+        let token = registration_token
+            .map(str::trim)
+            .filter(|token| !token.is_empty());
+        let request = |auth: Option<AuthData>| {
+            let mut request = RegisterRequest::new();
+            request.username = Some(username.to_owned());
+            request.password = Some(password.to_owned());
+            request.initial_device_display_name = Some(DEVICE_DISPLAY_NAME.to_owned());
+            request.refresh_token = true;
+            request.auth = auth;
+            request
+        };
+        let can_do = |stage: &AuthType| match stage {
+            AuthType::Dummy => true,
+            AuthType::RegistrationToken => token.is_some(),
+            _ => false,
+        };
+
+        let mut auth = None;
+        // Each round completes one step; a homeserver asks for few.
+        for _ in 0..4 {
+            let error = match self
+                .client
+                .matrix_auth()
+                .register(request(auth.take()))
+                .await
+            {
+                Ok(_) => {
+                    self.session_revoked.store(false, Ordering::SeqCst);
+                    let session = self
+                        .client
+                        .matrix_auth()
+                        .session()
+                        .ok_or_else(|| Error::Other("no session after sign-up".into()))?;
+                    let stored = StoredSession {
+                        homeserver: self.homeserver.clone(),
+                        session,
+                    };
+                    self.remember_session_json(&stored)?;
+                    return Ok(stored);
+                }
+                Err(error) => error,
+            };
+            let Some(info) = error.as_uiaa_response() else {
+                return Err(error.into());
+            };
+            if let Some(refusal) = &info.auth_error {
+                return Err(Error::Other(refusal.message.clone()));
+            }
+            let flow = info
+                .flows
+                .iter()
+                .find(|flow| flow.stages.iter().all(can_do));
+            let Some(flow) = flow else {
+                let wants_token = info.flows.iter().any(|flow| {
+                    flow.stages.contains(&AuthType::RegistrationToken)
+                        && flow.stages.iter().all(|stage| {
+                            matches!(stage, AuthType::Dummy | AuthType::RegistrationToken)
+                        })
+                });
+                return Err(Error::Other(if wants_token {
+                    "This homeserver needs a registration token to create an account.".into()
+                } else {
+                    "This homeserver asks for a sign-up step this app cannot show. Create the account on the homeserver's website, then sign in here.".into()
+                }));
+            };
+            let Some(next) = flow
+                .stages
+                .iter()
+                .find(|stage| !info.completed.contains(stage))
+            else {
+                return Err(error.into());
+            };
+            let session = info.session.clone();
+            auth = Some(match next {
+                AuthType::RegistrationToken => {
+                    let mut step = RegistrationToken::new(token.unwrap_or_default().to_owned());
+                    step.session = session;
+                    AuthData::RegistrationToken(step)
+                }
+                _ => {
+                    let mut step = Dummy::new();
+                    step.session = session;
+                    AuthData::Dummy(step)
+                }
+            });
+        }
+        Err(Error::Other(
+            "The homeserver did not finish creating the account.".into(),
+        ))
+    }
+
     /// Login while reusing an existing Matrix device and its crypto store.
     pub async fn login_with_device_id(
         &self,

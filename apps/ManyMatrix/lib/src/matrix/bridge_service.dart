@@ -229,6 +229,17 @@ class RoomModerationRights {
   bool get canSetTopic => ownLevel >= topicLevel;
 }
 
+/// Optional account creation. Creating an account also signs in to it, like
+/// [MatrixService.login], and returns the new user ID.
+abstract interface class RegistrationService {
+  Future<String> register({
+    required String homeserverUrl,
+    required String username,
+    required String password,
+    String? registrationToken,
+  });
+}
+
 /// Optional profile reads and edits for the signed-in user.
 abstract interface class ProfileService {
   Future<String?> ownDisplayName();
@@ -543,6 +554,7 @@ class BridgeMatrixService
         MemberProfileService,
         RoomSettingsService,
         ProfileService,
+        RegistrationService,
         SyncHealthService,
         ReactionMatrixService,
         SuspendableMatrixService,
@@ -876,6 +888,23 @@ class BridgeMatrixService
   );
 
   @override
+  Future<String> register({
+    required String homeserverUrl,
+    required String username,
+    required String password,
+    String? registrationToken,
+  }) => _login(
+    homeserverUrl: homeserverUrl,
+    username: username,
+    password: password,
+    authenticate: (client) => client.register(
+      username,
+      password,
+      registrationToken: registrationToken,
+    ),
+  );
+
+  @override
   Future<String> reauthenticate({
     required String homeserverUrl,
     required String username,
@@ -888,22 +917,23 @@ class BridgeMatrixService
     deviceId: deviceId,
   );
 
+  /// Signs in with [username] and [password], or through [authenticate]
+  /// when given (account creation, which signs in as well).
   Future<String> _login({
     required String homeserverUrl,
     required String username,
     required String password,
     String? deviceId,
+    Future<String> Function(ManyMatrixBridge client)? authenticate,
   }) async {
     await _drainCurrentClient();
     final client = await _createClient(homeserverUrl);
     final canonicalHomeserver = _lastHomeserverUrl!;
     var authenticated = false;
     try {
-      final sessionJson = await client.login(
-        username,
-        password,
-        deviceId: deviceId,
-      );
+      final sessionJson = authenticate != null
+          ? await authenticate(client)
+          : await client.login(username, password, deviceId: deviceId);
       authenticated = true;
       _deviceId = persistedSessionDeviceId(sessionJson);
       final prefs = await SharedPreferences.getInstance();

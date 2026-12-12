@@ -81,6 +81,29 @@ class AuthAuthenticated extends AuthState {
 }
 
 /// Maps raw bridge/login failures onto something a person can act on.
+/// A short message for a failed account creation.
+String friendlySignUpError(Object error) {
+  final lower = error.toString().toLowerCase();
+  if (lower.contains('m_user_in_use')) {
+    return 'That username is taken. Try another.';
+  }
+  if (lower.contains('m_invalid_username')) {
+    return 'Usernames can use lowercase letters, digits and . _ = - / only.';
+  }
+  if (lower.contains('m_weak_password')) {
+    return 'Choose a longer or less common password.';
+  }
+  if (lower.contains('m_forbidden')) {
+    return lower.contains('token')
+        ? 'The registration token was not accepted.'
+        : 'This homeserver does not let new accounts sign up here.';
+  }
+  final signIn = friendlyLoginError(error);
+  return signIn.startsWith('Sign-in failed: ')
+      ? matrixErrorText(error)
+      : signIn;
+}
+
 String friendlyLoginError(Object error) {
   final raw = error.toString();
   final lower = raw.toLowerCase();

@@ -1208,6 +1208,39 @@ class ManyMatrixBridge {
     return sessionJson;
   }
 
+  /// Create an account on the homeserver and sign in to it. Returns the
+  /// session JSON, like [login]. Pass [registrationToken] when the homeserver
+  /// asks for one; sign-up steps other than a token fail with an error that
+  /// says so.
+  Future<String> register(
+    String username,
+    String password, {
+    String? registrationToken,
+  }) async {
+    _closing = false;
+    _revokingSession = false;
+    final generation = ++_sessionGeneration;
+    developer.log(
+      'auth.register ${_redactArgs({
+            'username': username,
+            'password': password
+          })}',
+      name: 'manymatrix.bridge',
+    );
+    final result = await _call('auth.register', {
+      'homeserver_url': _homeserverUrl,
+      'username': username,
+      'password': password,
+      if (registrationToken != null && registrationToken.isNotEmpty)
+        'registration_token': registrationToken,
+      'store_name': _storeName,
+    });
+    final sessionJson = result['session_json'] as String;
+    await _persistSession(sessionJson, generation: generation);
+    _resubscribeEvents();
+    return sessionJson;
+  }
+
   Future<void> restore(String sessionJson) async {
     _closing = false;
     _revokingSession = false;

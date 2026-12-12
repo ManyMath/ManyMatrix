@@ -262,11 +262,16 @@ class AuthController extends Notifier<AuthState> {
   /// Signs in under a fresh [SavedAccount] (added and made active on
   /// success), so the switcher can offer it alongside any other saved
   /// accounts.
+  ///
+  /// With [createAccount] it creates the account first, using
+  /// [registrationToken] if the homeserver asks for one.
   Future<String?> signIn({
     required String homeserverUrl,
     required String username,
     required String password,
     bool restorePreviousAccountOnFailure = false,
+    bool createAccount = false,
+    String? registrationToken,
   }) {
     return _serialize((generation) async {
       state = const AuthAuthenticating();
@@ -297,11 +302,24 @@ class AuthController extends Notifier<AuthState> {
         }
         final loginService = ref.read(matrixServiceProvider);
         service = loginService;
-        final userId = await loginService.login(
-          homeserverUrl: canonicalHomeserver,
-          username: username,
-          password: password,
-        );
+        final String userId;
+        if (createAccount) {
+          if (loginService is! RegistrationService) {
+            throw StateError('Account creation is not available.');
+          }
+          userId = await (loginService as RegistrationService).register(
+            homeserverUrl: canonicalHomeserver,
+            username: username,
+            password: password,
+            registrationToken: registrationToken,
+          );
+        } else {
+          userId = await loginService.login(
+            homeserverUrl: canonicalHomeserver,
+            username: username,
+            password: password,
+          );
+        }
         if (!_isCurrent(
           generation,
           accountId: account.id,
@@ -331,7 +349,9 @@ class AuthController extends Notifier<AuthState> {
         );
         return null;
       } on Object catch (error) {
-        var message = friendlyLoginError(error);
+        var message = createAccount
+            ? friendlySignUpError(error)
+            : friendlyLoginError(error);
         try {
           await service?.logout();
         } on Object {

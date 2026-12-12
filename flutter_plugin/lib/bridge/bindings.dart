@@ -328,6 +328,40 @@ class ManyMatrixBindings {
               ffi.Pointer<ffi.Char>,
               ffi.Pointer<ffi.Char>)>();
 
+  /// Create an account and sign in to it. `registration_token` may be null or
+  /// empty when the homeserver does not ask for one.
+  ///
+  /// Returns a JSON-serialized `StoredSession` string in `FfiResult.data`.
+  ///
+  /// # Safety
+  /// `handle` must be a valid ManyMatrixClient pointer. `username` and `password`
+  /// must be valid, NUL-terminated UTF-8 strings; `registration_token` must be
+  /// either null or such a string.
+  FfiResult manymatrix_register(
+    ffi.Pointer<ManyMatrixClient> handle,
+    ffi.Pointer<ffi.Char> username,
+    ffi.Pointer<ffi.Char> password,
+    ffi.Pointer<ffi.Char> registration_token,
+  ) {
+    return _manymatrix_register(
+      handle,
+      username,
+      password,
+      registration_token,
+    );
+  }
+
+  late final _manymatrix_registerPtr = _lookup<
+      ffi.NativeFunction<
+          FfiResult Function(
+              ffi.Pointer<ManyMatrixClient>,
+              ffi.Pointer<ffi.Char>,
+              ffi.Pointer<ffi.Char>,
+              ffi.Pointer<ffi.Char>)>>('manymatrix_register');
+  late final _manymatrix_register = _manymatrix_registerPtr.asFunction<
+      FfiResult Function(ffi.Pointer<ManyMatrixClient>, ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Char>, ffi.Pointer<ffi.Char>)>();
+
   /// Restore a previously saved session from JSON.
   ///
   /// # Safety

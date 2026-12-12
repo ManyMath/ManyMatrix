@@ -74,4 +74,33 @@ void main() {
       'Sign-in failed: unexpected response',
     );
   });
+
+  test('sign-up failures read plainly', () {
+    expect(
+      friendlySignUpError(
+        ManyMatrixSdkException(
+          'matrix SDK error: the server returned an error: '
+          '[403 / M_FORBIDDEN] M_FORBIDDEN: Registration has been disabled.',
+        ),
+      ),
+      'This homeserver does not let new accounts sign up here.',
+    );
+    expect(
+      friendlySignUpError(
+        ManyMatrixSdkException(
+          'This homeserver needs a registration token to create an account.',
+        ),
+      ),
+      'This homeserver needs a registration token to create an account.',
+    );
+    expect(
+      friendlySignUpError(
+        ManyMatrixSdkException(
+          'matrix SDK error: the server returned an error: '
+          '[400 / M_INVALID_USERNAME] M_INVALID_USERNAME: bad.',
+        ),
+      ),
+      'Usernames can use lowercase letters, digits and . _ = - / only.',
+    );
+  });
 }

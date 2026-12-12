@@ -190,6 +190,31 @@ class FakeMatrixService implements MatrixService {
   }
 }
 
+class _RegisteringService extends FakeMatrixService
+    implements RegistrationService {
+  String? failRegisterWith;
+  String? registeredUsername;
+  String? registeredToken;
+
+  @override
+  Future<String> register({
+    required String homeserverUrl,
+    required String username,
+    required String password,
+    String? registrationToken,
+  }) async {
+    lastHomeserverUrl = homeserverUrl;
+    registeredUsername = username;
+    registeredToken = registrationToken;
+    if (failRegisterWith != null) throw Exception(failRegisterWith);
+    return login(
+      homeserverUrl: homeserverUrl,
+      username: username,
+      password: password,
+    );
+  }
+}
+
 Widget _app(FakeMatrixService service) {
   return ProviderScope(
     overrides: [
@@ -262,6 +287,66 @@ void main() {
     await tester.pump();
     expect(find.text('@alice:example.org'), findsOneWidget);
     expect(find.text('No rooms yet'), findsOneWidget);
+  });
+
+  testWidgets('creates an account and lands on rooms', (tester) async {
+    final service = _RegisteringService();
+    await tester.pumpWidget(_app(service));
+    await _pumpPastRestore(tester);
+
+    await tester.ensureVisible(find.text('Create an account'));
+    await tester.tap(find.text('Create an account'));
+    await tester.pump();
+    expect(find.text('Create a Matrix account'), findsOneWidget);
+
+    await _enterField(tester, 0, 'https://chat.example.org');
+    await _enterField(tester, 1, 'ada');
+    await _enterField(tester, 2, 'secret');
+    await _enterField(tester, 3, ' token-123 ');
+    await tester.ensureVisible(find.widgetWithText(MButton, 'Create account'));
+    await tester.tap(find.widgetWithText(MButton, 'Create account'));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+
+    expect(service.lastHomeserverUrl, 'https://chat.example.org');
+    expect(service.registeredUsername, 'ada');
+    expect(service.registeredToken, 'token-123');
+    expect(find.text('@ada:example.org'), findsOneWidget);
+  });
+
+  testWidgets('a taken username says so', (tester) async {
+    final service = _RegisteringService()
+      ..failRegisterWith = 'M_USER_IN_USE: User ID already taken.';
+    await tester.pumpWidget(_app(service));
+    await _pumpPastRestore(tester);
+
+    await tester.ensureVisible(find.text('Create an account'));
+    await tester.tap(find.text('Create an account'));
+    await tester.pump();
+    await _enterField(tester, 1, 'ada');
+    await _enterField(tester, 2, 'secret');
+    await tester.ensureVisible(find.widgetWithText(MButton, 'Create account'));
+    await tester.tap(find.widgetWithText(MButton, 'Create account'));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('That username is taken. Try another.'), findsOneWidget);
+    expect(find.text('Create a Matrix account'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Sign in to an existing account'));
+    await tester.tap(find.text('Sign in to an existing account'));
+    await tester.pump();
+    expect(find.text('Sign in to Matrix'), findsOneWidget);
+  });
+
+  testWidgets('offers no sign-up when the service cannot create accounts', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app(FakeMatrixService()));
+    await _pumpPastRestore(tester);
+    expect(find.text('Create an account'), findsNothing);
   });
 
   testWidgets('exposes browser autofill semantics for Matrix credentials', (

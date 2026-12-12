@@ -213,6 +213,23 @@ struct FfiResult manymatrix_login(struct ManyMatrixClient *handle,
                                   const char *password);
 
 /**
+ * Create an account and sign in to it. `registration_token` may be null or
+ * empty when the homeserver does not ask for one.
+ *
+ * Returns a JSON-serialized `StoredSession` string in `FfiResult.data`.
+ *
+ * # Safety
+ * `handle` must be a valid ManyMatrixClient pointer. `username` and `password`
+ * must be valid, NUL-terminated UTF-8 strings; `registration_token` must be
+ * either null or such a string.
+ */
+
+struct FfiResult manymatrix_register(struct ManyMatrixClient *handle,
+                                     const char *username,
+                                     const char *password,
+                                     const char *registration_token);
+
+/**
  * Login with username and password, reusing an existing Matrix device.
  *
  * Passing the device ID of a previous session for the same user keeps the

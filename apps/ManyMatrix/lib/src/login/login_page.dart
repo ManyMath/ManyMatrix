@@ -11,6 +11,7 @@ import '../accounts/accounts_dialog.dart';
 import '../branding.dart';
 import '../matrix/auth.dart';
 import '../matrix/account.dart';
+import '../matrix/bridge_service.dart';
 import '../matrix/providers.dart';
 import '../platform/homeserver_policy.dart';
 import '../platform/runtime.dart';
@@ -34,13 +35,17 @@ class LoginPage extends HookConsumerWidget {
     final homeserver = useMemoized(() => MController<String>(''));
     final username = useMemoized(() => MController<String>(''));
     final password = useMemoized(() => MController<String>(''));
+    final token = useMemoized(() => MController<String>(''));
     useEffect(() {
       return () {
         homeserver.dispose();
         username.dispose();
         password.dispose();
+        token.dispose();
       };
     }, const []);
+    final tokenFocus = useFocusNode();
+    final creatingAccount = useState(false);
     final homeserverFocus = useFocusNode();
     final usernameFocus = useFocusNode();
     final passwordFocus = useFocusNode();
@@ -56,6 +61,10 @@ class LoginPage extends HookConsumerWidget {
     final reauth = auth is AuthNeedsReauth ? auth : null;
     final reconnect = auth is AuthNeedsReconnect ? auth : null;
     final recovery = auth is AuthRecoveryNeeded ? auth : null;
+    final canCreateAccount =
+        recovery == null &&
+        ref.watch(matrixServiceProvider) is RegistrationService;
+    final creating = creatingAccount.value && canCreateAccount;
     final accounts = ref.watch(accountsProvider);
     final authError =
         secondaryAccountError.value ??
@@ -75,10 +84,14 @@ class LoginPage extends HookConsumerWidget {
         : null;
     final usernameError =
         validationAttempted.value && usernameValue.trim().isEmpty
-        ? 'Enter your Matrix username.'
+        ? creating
+              ? 'Choose a username.'
+              : 'Enter your Matrix username.'
         : null;
     final passwordError = validationAttempted.value && passwordValue.isEmpty
-        ? 'Enter your password.'
+        ? creating
+              ? 'Choose a password.'
+              : 'Enter your password.'
         : null;
     final formValid =
         serverValid &&
@@ -126,6 +139,8 @@ class LoginPage extends HookConsumerWidget {
             username: usernameValue.trim(),
             password: passwordValue,
             restorePreviousAccountOnFailure: restorePreviousAccountOnFailure,
+            createAccount: creating,
+            registrationToken: creating ? token.value.trim() : null,
           );
           if (context.mounted &&
               restorePreviousAccountOnFailure &&
@@ -200,6 +215,16 @@ class LoginPage extends HookConsumerWidget {
                               validationAttempted: validationAttempted.value,
                               recovery: reauth,
                               onSubmit: submit,
+                              creating: creating,
+                              token: token,
+                              tokenFocus: tokenFocus,
+                              onToggleMode: canCreateAccount
+                                  ? () {
+                                      creatingAccount.value = !creating;
+                                      validationAttempted.value = false;
+                                      secondaryAccountError.value = null;
+                                    }
+                                  : null,
                             )
                           : _buildReconnect(
                               reconnect: reconnect,
@@ -233,6 +258,10 @@ class LoginPage extends HookConsumerWidget {
     required bool validationAttempted,
     required AuthNeedsReauth? recovery,
     required VoidCallback onSubmit,
+    required bool creating,
+    required MController<String> token,
+    required FocusNode tokenFocus,
+    required VoidCallback? onToggleMode,
   }) {
     return AutofillGroup(
       child: Column(
@@ -240,8 +269,14 @@ class LoginPage extends HookConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           MSectionHeader(
-            title: recovery == null ? 'Sign in to Matrix' : 'Sign in again',
-            description: recovery == null
+            title: creating
+                ? 'Create a Matrix account'
+                : recovery == null
+                ? 'Sign in to Matrix'
+                : 'Sign in again',
+            description: creating
+                ? 'On a homeserver that lets new accounts sign up.'
+                : recovery == null
                 ? 'Connect to your homeserver.'
                 : 'Reconnect ${recovery.label} on ${recovery.homeserverUrl}.',
             leading: const ManyMatrixMark(size: 42),
@@ -300,10 +335,30 @@ class LoginPage extends HookConsumerWidget {
               semanticLabel: 'Password',
               enabled: !signingIn,
               error: passwordError != null || authError != null,
-              autofillHints: const <String>[AutofillHints.password],
-              onSubmitted: (_) => onSubmit(),
+              autofillHints: <String>[
+                creating ? AutofillHints.newPassword : AutofillHints.password,
+              ],
+              onSubmitted: (_) =>
+                  creating ? tokenFocus.requestFocus() : onSubmit(),
             ),
           ),
+          if (creating) ...<Widget>[
+            const SizedBox(height: 16),
+            MField(
+              label: 'Registration token (optional)',
+              focusNode: tokenFocus,
+              enabled: !signingIn,
+              description: 'Only if the homeserver gave you one.',
+              child: MTextField(
+                controller: token,
+                focusNode: tokenFocus,
+                placeholder: 'Registration token',
+                semanticLabel: 'Registration token',
+                enabled: !signingIn,
+                onSubmitted: (_) => onSubmit(),
+              ),
+            ),
+          ],
           if (authError != null) ...<Widget>[
             const SizedBox(height: 12),
             MAlert(variant: MAlertVariant.destructive, message: authError),
@@ -314,21 +369,39 @@ class LoginPage extends HookConsumerWidget {
                 ? null
                 : onSubmit,
             child: signingIn
-                ? const Row(
+                ? Row(
                     mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: <Widget>[
-                      SizedBox(
+                      const SizedBox(
                         width: 16,
                         height: 16,
                         child: MCircularProgress.indeterminate(),
                       ),
-                      SizedBox(width: 8),
-                      Text('Signing in...'),
+                      const SizedBox(width: 8),
+                      Text(creating ? 'Creating account...' : 'Signing in...'),
                     ],
                   )
-                : Text(recovery == null ? 'Sign in' : 'Sign in again'),
+                : Text(
+                    creating
+                        ? 'Create account'
+                        : recovery == null
+                        ? 'Sign in'
+                        : 'Sign in again',
+                  ),
           ),
+          if (onToggleMode != null) ...<Widget>[
+            const SizedBox(height: 8),
+            MButton(
+              variant: MButtonVariant.ghost,
+              onPressed: signingIn ? null : onToggleMode,
+              child: Text(
+                creating
+                    ? 'Sign in to an existing account'
+                    : 'Create an account',
+              ),
+            ),
+          ],
         ],
       ),
     );

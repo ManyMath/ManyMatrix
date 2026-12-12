@@ -756,6 +756,11 @@ impl TestHomeserver {
         self.kind
     }
 
+    /// The token this server's sign-up asks for, when it takes one.
+    pub fn registration_token(&self) -> Option<&str> {
+        self.registration_token.as_deref()
+    }
+
     /// Stable metadata used by compatibility reports.
     pub fn metadata(&self) -> compat::ServerMetadata {
         compat::ServerMetadata {

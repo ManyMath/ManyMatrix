@@ -187,6 +187,35 @@ pub unsafe extern "C" fn manymatrix_login(
     }
 }
 
+/// Create an account and sign in to it. `registration_token` may be null or
+/// empty when the homeserver does not ask for one.
+///
+/// Returns a JSON-serialized `StoredSession` string in `FfiResult.data`.
+///
+/// # Safety
+/// `handle` must be a valid ManyMatrixClient pointer. `username` and `password`
+/// must be valid, NUL-terminated UTF-8 strings; `registration_token` must be
+/// either null or such a string.
+#[no_mangle]
+pub unsafe extern "C" fn manymatrix_register(
+    handle: *mut ManyMatrixClient,
+    username: *const c_char,
+    password: *const c_char,
+    registration_token: *const c_char,
+) -> FfiResult {
+    let client = ffi_try!(client_from_handle(handle));
+    let username = ffi_try!(str_from_ptr(username));
+    let password = ffi_try!(str_from_ptr(password));
+    let token = ffi_try!(optional_str_from_ptr(registration_token));
+    match RUNTIME.block_on(client.register(username, password, token)) {
+        Ok(session) => match serde_json::to_string(&session) {
+            Ok(json) => FfiResult::success_string(&json),
+            Err(e) => FfiResult::error_from(&e),
+        },
+        Err(e) => FfiResult::error_from(&e),
+    }
+}
+
 /// Login with username and password, reusing an existing Matrix device.
 ///
 /// Passing the device ID of a previous session for the same user keeps the

@@ -135,6 +135,16 @@ void main() {
     );
   });
 
+  test('ManyMatrixBridge exposes account registration', () {
+    void acceptsRegister(Future<String> Function(ManyMatrixBridge) register) {
+      expect(register, isA<Future<String> Function(ManyMatrixBridge)>());
+    }
+
+    acceptsRegister(
+      (bridge) => bridge.register('ada', 'secret', registrationToken: 'tok'),
+    );
+  });
+
   test('ManyMatrixBridge exposes own display name API', () {
     void acceptsNameRead(Future<String?> Function(ManyMatrixBridge) read) {
       expect(read, isA<Future<String?> Function(ManyMatrixBridge)>());

@@ -125,6 +125,8 @@ class ManyMatrixBridge implements ffi.Finalizable {
         return _execFree(bindings, args);
       case 'login':
         return _execWithHandleAndStrings(bindings, method, args);
+      case 'register':
+        return _execWithHandleAndStrings(bindings, method, args);
       case 'restore':
         return _execWithHandleAndStrings(bindings, method, args);
       case 'current_session':
@@ -381,6 +383,23 @@ class ManyMatrixBridge implements ffi.Finalizable {
           calloc.free(username);
           calloc.free(password);
           if (deviceId != null) calloc.free(deviceId);
+        }
+      case 'register':
+        final username = (args['username'] as String).toNativeUtf8();
+        final password = (args['password'] as String).toNativeUtf8();
+        final token = (args['registration_token'] as String?)?.toNativeUtf8();
+        try {
+          final result = bindings.manymatrix_register(
+            handle,
+            username.cast(),
+            password.cast(),
+            token == null ? ffi.nullptr : token.cast(),
+          );
+          return _extractStringResult(bindings, result);
+        } finally {
+          calloc.free(username);
+          calloc.free(password);
+          if (token != null) calloc.free(token);
         }
       case 'restore':
         final sessionJson = (args['session_json'] as String).toNativeUtf8();
@@ -1061,6 +1080,24 @@ class ManyMatrixBridge implements ffi.Finalizable {
       'username': username,
       'password': password,
       if (deviceId != null && deviceId.isNotEmpty) 'device_id': deviceId,
+    });
+    return result as String;
+  }
+
+  /// Create an account on the homeserver and sign in to it. Returns the
+  /// session JSON, like [login]. Pass [registrationToken] when the homeserver
+  /// asks for one; sign-up steps other than a token fail with an error that
+  /// says so.
+  Future<String> register(
+    String username,
+    String password, {
+    String? registrationToken,
+  }) async {
+    final result = await _call('register', {
+      'username': username,
+      'password': password,
+      if (registrationToken != null && registrationToken.isNotEmpty)
+        'registration_token': registrationToken,
     });
     return result as String;
   }

@@ -128,6 +128,15 @@ struct EchoArgs {
 }
 
 #[derive(Deserialize)]
+struct RegisterArgs {
+    homeserver_url: String,
+    username: String,
+    password: String,
+    registration_token: Option<String>,
+    store_name: String,
+}
+
+#[derive(Deserialize)]
 struct LoginArgs {
     homeserver_url: String,
     username: String,
@@ -422,6 +431,33 @@ pub async fn dispatch(method: &str, args_json: &str) -> Result<serde_json::Value
                 "session_json": session_json,
                 "user_id": user_id,
                 "device_id": device_id,
+            }))
+        }
+        "auth.register" => {
+            let args: RegisterArgs = serde_json::from_str(args_json).map_err(serde_err)?;
+            let mm = ManyMatrixClient::new(&args.homeserver_url, &args.store_name)
+                .await
+                .map_err(sdk_err)?;
+            attach_session_update_sink(&mm);
+            let session = mm
+                .register(
+                    &args.username,
+                    &args.password,
+                    args.registration_token.as_deref(),
+                )
+                .await
+                .map_err(sdk_err)?;
+            let session_json = serde_json::to_string(&session).map_err(serde_err)?;
+            let user_id = mm
+                .inner()
+                .user_id()
+                .map(|u| u.to_string())
+                .unwrap_or_default();
+            set_client(mm);
+            tracing::info!("auth.register ok, user={}", user_id);
+            Ok(serde_json::json!({
+                "session_json": session_json,
+                "user_id": user_id,
             }))
         }
         "auth.restore" => {
