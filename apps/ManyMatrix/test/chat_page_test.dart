@@ -847,6 +847,17 @@ void main() {
     expect(container.read(threadVisibilityProvider(key)), isTrue);
   });
 
+  testWidgets('composer asks for the multi-line on-screen keyboard', (
+    tester,
+  ) async {
+    final service = _FakeMatrixService(initialMessages: const <MessageEvent>[]);
+    await _pumpChat(tester, service);
+
+    final editable = tester.widget<EditableText>(find.byType(EditableText));
+    expect(editable.keyboardType, TextInputType.multiline);
+    expect(editable.textInputAction, TextInputAction.newline);
+  });
+
   testWidgets('composer sends multiline text without flattening it', (
     tester,
   ) async {

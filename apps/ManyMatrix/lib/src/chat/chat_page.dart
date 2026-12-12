@@ -1231,8 +1231,6 @@ class _Composer extends HookConsumerWidget {
                 enabled: !sending.value,
                 minLines: 2,
                 maxLines: 4,
-                keyboardType: TextInputType.multiline,
-                textInputAction: TextInputAction.newline,
               ),
             ),
           Row(
@@ -1294,8 +1292,6 @@ class _Composer extends HookConsumerWidget {
                     readOnly: sending.value,
                     minLines: 1,
                     maxLines: 5,
-                    keyboardType: TextInputType.multiline,
-                    textInputAction: TextInputAction.newline,
                     onChanged: onChanged,
                   ),
                 ),

@@ -20,18 +20,18 @@ dependencies:
     path: ../../flutter_plugin
   manyui:
     git:
-      url: https://github.com/ManyMath/ManyUI.git
-      ref: d5b8881a8a582ef0f6f5989addd6ab1fd4ef144c
+      url: ssh://git@ssh.manymath.com:2222/sneurlax/manyui.git
+      ref: e06d1d5258fb03cbded11cf652214791bf4aee2d
       path: manyui
   manyui_hooks:
     git:
-      url: https://github.com/ManyMath/ManyUI.git
-      ref: d5b8881a8a582ef0f6f5989addd6ab1fd4ef144c
+      url: ssh://git@ssh.manymath.com:2222/sneurlax/manyui.git
+      ref: e06d1d5258fb03cbded11cf652214791bf4aee2d
       path: manyui_hooks
   manyui_riverpod:
     git:
-      url: https://github.com/ManyMath/ManyUI.git
-      ref: d5b8881a8a582ef0f6f5989addd6ab1fd4ef144c
+      url: ssh://git@ssh.manymath.com:2222/sneurlax/manyui.git
+      ref: e06d1d5258fb03cbded11cf652214791bf4aee2d
       path: manyui_riverpod
   path: ^1.9.0
   path_provider: ^2.1.6
@@ -59,8 +59,8 @@ dependencies:
 dependency_overrides:
   manyui:
     git:
-      url: https://github.com/ManyMath/ManyUI.git
-      ref: d5b8881a8a582ef0f6f5989addd6ab1fd4ef144c
+      url: ssh://git@ssh.manymath.com:2222/sneurlax/manyui.git
+      ref: e06d1d5258fb03cbded11cf652214791bf4aee2d
       path: manyui
 
 dev_dependencies:

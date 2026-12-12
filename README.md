@@ -78,10 +78,10 @@ manymatrix-core = { git = "https://github.com/ManyMath/ManyMatrix", rev = "<owne
 This project uses a Dart/Flutter workspace at the repository root.
 
 The ManyMatrix app (`apps/ManyMatrix`) is a standalone Flutter package outside
-that workspace. It pulls ManyUI from the public mirror at
-https://github.com/ManyMath/ManyUI.git as git dependencies pinned to a full
-commit SHA in `apps/ManyMatrix/pubspec.yaml`, so a single clone of this
-repository is enough to build it. Push coordinated ManyUI changes to the mirror
+that workspace. For now it takes ManyUI from the ManyMath Gitea at
+ssh://git@ssh.manymath.com:2222/sneurlax/manyui.git, as git dependencies
+pinned to a full commit SHA in `apps/ManyMatrix/pubspec.yaml`, so building it
+needs read access to that repository. Push coordinated ManyUI changes there
 first, then bump that pin. To work against a local ManyUI checkout instead, use
 an untracked `apps/ManyMatrix/pubspec_overrides.yaml`; the comment in the app's
 `pubspec.yaml` shows the snippet.

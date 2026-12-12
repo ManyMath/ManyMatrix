@@ -10,9 +10,10 @@ to use its MV3 offscreen transport.
 Requirements: Flutter, Rust with `wasm32-unknown-unknown`, `wasm-pack`, and
 Node.js 18 or newer. Browser E2E uses Puppeteer's bundled Chrome.
 
-The ManyUI packages are git dependencies on the public mirror, pinned to a full
-commit SHA in `pubspec.yaml`. Push coordinated ManyUI changes to the mirror
-before the ManyMatrix changes that consume them, then bump the pin. For local
+For now the ManyUI packages are git dependencies on the ManyMath Gitea
+(ssh://git@ssh.manymath.com:2222/sneurlax/manyui.git), pinned to a full commit
+SHA in `pubspec.yaml`. Push coordinated ManyUI changes there before the
+ManyMatrix changes that consume them, then bump the pin. For local
 ManyUI development, put path overrides in an untracked `pubspec_overrides.yaml`
 as shown in the `pubspec.yaml` comment.
 
