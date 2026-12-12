@@ -57,6 +57,49 @@ Map<String, String> memberNamesFromProfiles(
   };
 }
 
+/// One line for a membership change in the timeline, such as "ada joined"
+/// or "bob invited kim". People are named by [names], falling back to the
+/// name the event recorded and then the local part; the signed-in user is
+/// "you".
+String membershipNoticeText(
+  MessageEvent message, {
+  Map<String, String>? names,
+  String? currentUserId,
+}) {
+  final change = message.membership;
+  if (change == null) return message.body;
+  String person(String userId, {String? recorded, bool start = false}) {
+    if (userId == currentUserId) return start ? 'You' : 'you';
+    return names?[userId] ?? recorded ?? matrixUserDisplayName(userId);
+  }
+
+  final target = person(
+    change.userId,
+    recorded: change.displayName,
+    start: true,
+  );
+  final targetObject = person(change.userId, recorded: change.displayName);
+  final sender = person(message.sender, start: true);
+  final previous = change.previousDisplayName;
+  final next = change.displayName;
+  return switch (change.kind) {
+    'join' => '$target joined',
+    'leave' => '$target left',
+    'invite' => '$sender invited $targetObject',
+    'kick' => '$sender removed $targetObject',
+    'ban' => '$sender banned $targetObject',
+    'unban' => '$sender unbanned $targetObject',
+    'knock' => '$target asked to join',
+    'reject' => '$target declined the invitation',
+    'uninvite' => '$sender withdrew the invitation for $targetObject',
+    'name' when previous != null && next != null => '$previous is now $next',
+    'name' when next != null =>
+      '${person(change.userId, start: true)} set their name to $next',
+    'name' when previous != null => '$previous removed their name',
+    _ => '$target changed their membership',
+  };
+}
+
 /// Whether someone else's message mentions [userId]: a link to them, their
 /// user ID, or their local part or [displayName] as a whole word.
 bool messageMentions(
@@ -64,7 +107,11 @@ bool messageMentions(
   required String userId,
   String? displayName,
 }) {
-  if (message.sender == userId || isDeletedMessage(message)) return false;
+  if (message.sender == userId ||
+      isDeletedMessage(message) ||
+      message.membership != null) {
+    return false;
+  }
   final formatted = message.formattedBody;
   if (formatted != null &&
       (formatted.contains('matrix.to/#/$userId') ||

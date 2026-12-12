@@ -17,6 +17,10 @@ class MessageEvent {
   final String? filename;
   final int? fileSize;
 
+  /// Set for a membership change shown in the timeline, whose [msgtype] is
+  /// `m.room.member`.
+  final MembershipChange? membership;
+
   MessageEvent({
     required this.eventId,
     required this.roomId,
@@ -34,6 +38,7 @@ class MessageEvent {
     this.mediaSource,
     this.filename,
     this.fileSize,
+    this.membership,
   });
 
   factory MessageEvent.fromJson(Map<String, dynamic> json) => MessageEvent(
@@ -55,6 +60,11 @@ class MessageEvent {
             : Map<String, dynamic>.from(json['media_source'] as Map),
         filename: json['filename'] as String?,
         fileSize: json['file_size'] as int?,
+        membership: json['membership'] == null
+            ? null
+            : MembershipChange.fromJson(
+                Map<String, dynamic>.from(json['membership'] as Map),
+              ),
       );
 
   Map<String, dynamic> toJson() => {
@@ -74,5 +84,45 @@ class MessageEvent {
         'media_source': mediaSource,
         'filename': filename,
         'file_size': fileSize,
+        if (membership != null) 'membership': membership!.toJson(),
+      };
+}
+
+/// Someone joining, leaving, being invited, removed or banned, or changing
+/// their display name, as a room's timeline records it.
+class MembershipChange {
+  /// `join`, `leave`, `invite`, `name`, `kick`, `ban`, `unban`, `knock`,
+  /// `reject` (an invitation declined) or `uninvite` (one withdrawn).
+  final String kind;
+
+  /// The member the change is about; the event's sender made it.
+  final String userId;
+
+  /// Their display name after the change.
+  final String? displayName;
+
+  /// Their display name before it, for a name change.
+  final String? previousDisplayName;
+
+  const MembershipChange({
+    required this.kind,
+    required this.userId,
+    this.displayName,
+    this.previousDisplayName,
+  });
+
+  factory MembershipChange.fromJson(Map<String, dynamic> json) =>
+      MembershipChange(
+        kind: json['kind'] as String,
+        userId: json['user_id'] as String,
+        displayName: json['display_name'] as String?,
+        previousDisplayName: json['previous_display_name'] as String?,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'kind': kind,
+        'user_id': userId,
+        'display_name': displayName,
+        'previous_display_name': previousDisplayName,
       };
 }

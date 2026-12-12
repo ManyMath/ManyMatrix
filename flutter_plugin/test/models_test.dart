@@ -112,6 +112,33 @@ void main() {
   });
 
   group('MessageEvent', () {
+    test('carries a membership change', () {
+      final event = MessageEvent.fromJson({
+        'event_id': r'$m',
+        'room_id': '!r:example.org',
+        'sender': '@ada:example.org',
+        'body': '@ada:example.org name',
+        'msgtype': 'm.room.member',
+        'timestamp': 1,
+        'membership': {
+          'kind': 'name',
+          'user_id': '@ada:example.org',
+          'display_name': 'Ada L',
+          'previous_display_name': 'Ada',
+        },
+      });
+      expect(event.membership?.kind, 'name');
+      expect(event.membership?.previousDisplayName, 'Ada');
+      final again = MessageEvent.fromJson(event.toJson());
+      expect(again.membership?.displayName, 'Ada L');
+      expect(
+          MessageEvent.fromJson({
+            ...event.toJson(),
+            'membership': null,
+          }).membership,
+          isNull);
+    });
+
     test('fromJson with all fields', () {
       final json = {
         'event_id': '\$event1',

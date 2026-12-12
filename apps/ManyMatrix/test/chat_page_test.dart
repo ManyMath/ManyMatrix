@@ -536,6 +536,31 @@ void main() {
     expect(find.text('Replying to Bob Builder'), findsOneWidget);
   });
 
+  testWidgets('membership changes show as quiet lines', (tester) async {
+    final service = _FakeMatrixService(
+      initialMessages: <MessageEvent>[
+        MessageEvent(
+          eventId: r'$join',
+          roomId: _roomId,
+          sender: '@kim:example.org',
+          body: '@kim:example.org join',
+          msgtype: 'm.room.member',
+          timestamp: 1700000000000,
+          membership: const MembershipChange(
+            kind: 'join',
+            userId: '@kim:example.org',
+            displayName: 'Kim Lee',
+          ),
+        ),
+        _message(r'$event-1', sender: '@kim:example.org', body: 'Hello'),
+      ],
+    );
+    await _pumpChat(tester, service);
+
+    expect(find.textContaining('Kim Lee joined'), findsOneWidget);
+    expect(find.byType(MessageBubble), findsOneWidget);
+  });
+
   testWidgets('a message that mentions you stands out', (tester) async {
     final service = _FakeMatrixService(
       initialMessages: <MessageEvent>[

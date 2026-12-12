@@ -210,6 +210,25 @@ pub struct MessageEvent {
     pub media_source: Option<Value>,
     pub filename: Option<String>,
     pub file_size: Option<u64>,
+    /// Set for a membership change shown in the timeline, whose `msgtype` is
+    /// `m.room.member`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub membership: Option<MembershipChange>,
+}
+
+/// Someone joining, leaving, being invited, removed or banned, or changing
+/// their display name, as a room's timeline records it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MembershipChange {
+    /// `join`, `leave`, `invite`, `name`, `kick`, `ban`, `unban`, `knock`,
+    /// `reject` (an invitation declined) or `uninvite` (one withdrawn).
+    pub kind: String,
+    /// The member the change is about; the event's sender made it.
+    pub user_id: String,
+    /// Their display name after the change.
+    pub display_name: Option<String>,
+    /// Their display name before it, for a name change.
+    pub previous_display_name: Option<String>,
 }
 
 /// A received custom (non-standard) message-like event: any Matrix event type that isn't

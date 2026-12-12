@@ -10,7 +10,7 @@ pub use client::SyncHealth;
 pub use error::Error;
 pub use session::StoredSession;
 pub use types::{
-    CreateRoomOptions, CustomEvent, LastMessage, MessageEvent, PaginatedMessages,
+    CreateRoomOptions, CustomEvent, LastMessage, MembershipChange, MessageEvent, PaginatedMessages,
     PaginatedThreadMessages, ReactionEvent, ReceiptEvent, RoomDetails, RoomInvite,
     RoomMemberProfile, RoomSummary, RoomVisibility, SasEmoji, SasEmojis, ServerCapabilities,
     ThreadSummary,

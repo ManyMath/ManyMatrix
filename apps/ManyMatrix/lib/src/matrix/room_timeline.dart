@@ -128,6 +128,11 @@ class RoomTimelineController
         .where((event) => event.roomId == roomId)
         .listen((event) {
           if (generation != _generation) return;
+          if (event.membership != null) {
+            ref
+              ..invalidate(roomMemberNamesProvider(roomId))
+              ..invalidate(roomMembersProvider(roomId));
+          }
           if (_readyGeneration != generation) {
             _pendingLive.add(event);
           } else {

@@ -435,6 +435,17 @@ class ChatView extends HookConsumerWidget {
                               );
                             }
                             final message = mainMessages[index];
+                            if (message.membership != null) {
+                              return _MembershipNotice(
+                                key: ValueKey(message.eventId),
+                                text: membershipNoticeText(
+                                  message,
+                                  names: memberNames,
+                                  currentUserId: currentUserId,
+                                ),
+                                timestamp: message.timestamp,
+                              );
+                            }
                             final isMine =
                                 currentUserId != null &&
                                 message.sender == currentUserId;
@@ -1386,6 +1397,35 @@ bool get _hardwareKeyboardExpected => switch (defaultTargetPlatform) {
   TargetPlatform.android || TargetPlatform.iOS => false,
   _ => true,
 };
+
+/// A membership change as a quiet line between messages.
+class _MembershipNotice extends StatelessWidget {
+  const _MembershipNotice({
+    super.key,
+    required this.text,
+    required this.timestamp,
+  });
+
+  final String text;
+  final int timestamp;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = MTheme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Text(
+        '$text  ${MessageBubble.formatTimestamp(timestamp)}',
+        textAlign: TextAlign.center,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: theme.typography.caption.copyWith(
+          color: theme.colors.mutedForeground,
+        ),
+      ),
+    );
+  }
+}
 
 /// Room members matching the `@` word being typed, to complete it with.
 class _MentionSuggestions extends ConsumerWidget {

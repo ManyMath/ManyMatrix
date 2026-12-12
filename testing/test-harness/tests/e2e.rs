@@ -453,6 +453,82 @@ async fn mentions_are_counted(kind: ServerKind) -> Result<()> {
 
 test_harness::e2e_test!(mentions_are_counted);
 
+/// Invitations, joins, name changes and departures appear in the timeline,
+/// both live and in history.
+async fn membership_changes_reach_the_timeline(kind: ServerKind) -> Result<()> {
+    let server = TestHomeserver::start(kind).await?;
+    let run_result: Result<()> = async {
+        let alice_reg = server.register_user("alice_members", "password1").await?;
+        let bob_reg = server.register_user("bob_members", "password2").await?;
+
+        let alice_store = tempfile::tempdir()?;
+        let alice = ManyMatrixClient::new(server.base_url(), alice_store.path()).await?;
+        alice.login(&alice_reg.localpart, "password1").await?;
+        let room_id = alice
+            .create_room(CreateRoomOptions {
+                name: Some("Members".into()),
+                ..Default::default()
+            })
+            .await?;
+        alice.sync_once().await?;
+        let (tx, mut rx) = mpsc::unbounded_channel::<(String, String)>();
+        alice.on_message(move |message| {
+            if let Some(change) = message.membership {
+                let _ = tx.send((change.kind, change.user_id));
+            }
+        });
+
+        alice.invite(&room_id, &bob_reg.user_id).await?;
+        let bob_store = tempfile::tempdir()?;
+        let bob = ManyMatrixClient::new(server.base_url(), bob_store.path()).await?;
+        bob.login(&bob_reg.localpart, "password2").await?;
+        bob.sync_once().await?;
+        bob.join_room(&room_id).await?;
+        bob.inner()
+            .account()
+            .set_display_name(Some("Bob Builder"))
+            .await?;
+        bob.leave_room(&room_id).await?;
+
+        let expected = vec![
+            ("invite".to_owned(), bob_reg.user_id.clone()),
+            ("join".to_owned(), bob_reg.user_id.clone()),
+            ("name".to_owned(), bob_reg.user_id.clone()),
+            ("leave".to_owned(), bob_reg.user_id.clone()),
+        ];
+        let mut live = Vec::new();
+        for _ in 0..10 {
+            alice.sync_once_with_timeout(Duration::from_secs(2)).await?;
+            while let Ok(change) = rx.try_recv() {
+                live.push(change);
+            }
+            if live.len() >= expected.len() {
+                break;
+            }
+        }
+        assert_eq!(live, expected, "live changes");
+
+        let history = alice.get_messages(&room_id, None, 50).await?;
+        let changes: Vec<(String, String)> = history
+            .messages
+            .iter()
+            .filter_map(|message| message.membership.clone())
+            .map(|change| (change.kind, change.user_id))
+            .collect();
+        assert_eq!(
+            changes.first(),
+            Some(&("join".to_owned(), alice_reg.user_id.clone())),
+            "history starts with the creator joining"
+        );
+        assert!(changes.ends_with(&expected), "history: {changes:?}");
+        Ok(())
+    }
+    .await;
+    server.finish(run_result).await
+}
+
+test_harness::e2e_test!(membership_changes_reach_the_timeline);
+
 /// A TCP relay to the homeserver that can drop every connection, current and
 /// new, to stand in for a network outage.
 struct FlakyRelay {

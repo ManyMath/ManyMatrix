@@ -62,7 +62,7 @@ use tracing::{info, warn};
 
 use crate::session::StoredSession;
 use crate::types::{
-    CreateRoomOptions, CustomEvent, LastMessage, MessageEvent, PaginatedMessages,
+    CreateRoomOptions, CustomEvent, LastMessage, MembershipChange, MessageEvent, PaginatedMessages,
     PaginatedThreadMessages, ReactionEvent, ReceiptEvent, RoomDetails, RoomInvite,
     RoomMemberProfile, RoomSummary, RoomVisibility, SasEmoji, SasEmojis, ServerCapabilities,
     ThreadSummary,
@@ -2459,8 +2459,29 @@ impl ManyMatrixClient {
                             media_source,
                             filename,
                             file_size,
+                            membership: None,
                         };
                         callback(message);
+                    }
+                }
+            });
+        let member_callback = callback.clone();
+        self.client
+            .add_event_handler(move |event: Raw<AnySyncTimelineEvent>, room: Room| {
+                let callback = member_callback.clone();
+                async move {
+                    if event.get_field::<String>("type").ok().flatten().as_deref()
+                        != Some("m.room.member")
+                    {
+                        return;
+                    }
+                    let Ok(event) = event.deserialize_as_unchecked::<serde_json::Value>() else {
+                        return;
+                    };
+                    if let Some(notice) =
+                        membership_notice_from_json(&event, room.room_id().as_str())
+                    {
+                        callback(notice);
                     }
                 }
             });
@@ -2495,6 +2516,7 @@ impl ManyMatrixClient {
                         media_source: None,
                         filename: None,
                         file_size: None,
+                        membership: None,
                     });
                 }
             });
@@ -3131,7 +3153,83 @@ fn reaction_event_from_json(event: &serde_json::Value, room_id: &str) -> Option<
     })
 }
 
+/// What an `m.room.member` event changed, or None when it changed nothing a
+/// timeline would mention (an avatar, or a repeated state).
+fn membership_change_from_json(event: &serde_json::Value) -> Option<MembershipChange> {
+    if event["type"].as_str()? != "m.room.member" {
+        return None;
+    }
+    let user_id = event["state_key"].as_str()?;
+    let sender = event["sender"].as_str()?;
+    let content = &event["content"];
+    let previous = if event["unsigned"]["prev_content"].is_object() {
+        &event["unsigned"]["prev_content"]
+    } else {
+        &event["prev_content"]
+    };
+    let name = |content: &serde_json::Value| {
+        content["displayname"]
+            .as_str()
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+            .map(str::to_owned)
+    };
+    let membership = content["membership"].as_str()?;
+    let was = previous["membership"].as_str().unwrap_or("leave");
+    let by_self = sender == user_id;
+    let kind = match (membership, was) {
+        ("join", "join") if name(content) != name(previous) => "name",
+        ("join", "join") => return None,
+        ("join", _) => "join",
+        ("invite", "invite") => return None,
+        ("invite", _) => "invite",
+        ("ban", "ban") => return None,
+        ("ban", _) => "ban",
+        ("knock", "knock") => return None,
+        ("knock", _) => "knock",
+        ("leave", "ban") => "unban",
+        ("leave", "invite") if by_self => "reject",
+        ("leave", "invite") => "uninvite",
+        ("leave", "join" | "knock") if by_self => "leave",
+        ("leave", "join" | "knock") => "kick",
+        _ => return None,
+    };
+    Some(MembershipChange {
+        kind: kind.to_owned(),
+        user_id: user_id.to_owned(),
+        display_name: name(content).or_else(|| name(previous)),
+        previous_display_name: (kind == "name").then(|| name(previous)).flatten(),
+    })
+}
+
+/// A membership change as a timeline entry.
+fn membership_notice_from_json(event: &serde_json::Value, room_id: &str) -> Option<MessageEvent> {
+    let change = membership_change_from_json(event)?;
+    Some(MessageEvent {
+        event_id: event["event_id"].as_str()?.to_owned(),
+        room_id: room_id.to_owned(),
+        sender: event["sender"].as_str()?.to_owned(),
+        body: format!("{} {}", change.user_id, change.kind),
+        formatted_body: None,
+        msgtype: "m.room.member".into(),
+        timestamp: event["origin_server_ts"].as_u64().unwrap_or(0),
+        in_reply_to: None,
+        thread_root: None,
+        replaces_event_id: None,
+        redacts_event_id: None,
+        edited_at: None,
+        mxc_uri: None,
+        media_source: None,
+        filename: None,
+        file_size: None,
+        membership: Some(change),
+    })
+}
+
 fn message_event_from_json(event: &serde_json::Value, room_id: &str) -> Option<MessageEvent> {
+    if event["type"].as_str() == Some("m.room.member") {
+        return membership_notice_from_json(event, room_id);
+    }
     let content = &event["content"];
     let relates_to = &content["m.relates_to"];
     let replacement_content = &content["m.new_content"];
@@ -3166,6 +3264,7 @@ fn message_event_from_json(event: &serde_json::Value, room_id: &str) -> Option<M
                 media_source: None,
                 filename: None,
                 file_size: None,
+                membership: None,
             });
         }
         None => return None,
@@ -3213,6 +3312,7 @@ fn message_event_from_json(event: &serde_json::Value, room_id: &str) -> Option<M
                 }
             }),
         file_size: message_content["info"]["size"].as_u64(),
+        membership: None,
     };
     if let Some(replacement) = event.pointer("/unsigned/m.relations/m.replace") {
         if let Some(replacement) = message_event_from_json(replacement, room_id) {
@@ -4163,6 +4263,92 @@ mod tests {
             .map(|attempt| background_sync_backoff(attempt).as_secs())
             .sum();
         assert!((90..=150).contains(&total), "retry window {total}s");
+    }
+
+    #[test]
+    fn membership_events_become_one_line_changes() {
+        let member = |sender: &str,
+                      target: &str,
+                      now: serde_json::Value,
+                      before: Option<serde_json::Value>| {
+            let mut event = serde_json::json!({
+                "type": "m.room.member",
+                "event_id": "$m",
+                "sender": sender,
+                "state_key": target,
+                "origin_server_ts": 7,
+                "content": now,
+            });
+            if let Some(before) = before {
+                event["unsigned"] = serde_json::json!({ "prev_content": before });
+            }
+            message_event_from_json(&event, "!room:example.org")
+        };
+        let kind = |sender: &str, now: serde_json::Value, before: Option<serde_json::Value>| {
+            member(sender, "@ada:x.org", now, before)
+                .and_then(|message| message.membership)
+                .map(|change| change.kind)
+        };
+        let join = serde_json::json!({"membership": "join", "displayname": "Ada"});
+        let leave = serde_json::json!({"membership": "leave"});
+        let invite = serde_json::json!({"membership": "invite"});
+        let ban = serde_json::json!({"membership": "ban"});
+
+        let joined = member("@ada:x.org", "@ada:x.org", join.clone(), None).unwrap();
+        assert_eq!(joined.msgtype, "m.room.member");
+        assert_eq!(
+            joined.membership,
+            Some(MembershipChange {
+                kind: "join".into(),
+                user_id: "@ada:x.org".into(),
+                display_name: Some("Ada".into()),
+                previous_display_name: None,
+            })
+        );
+        assert_eq!(
+            kind("@bob:x.org", invite.clone(), None).as_deref(),
+            Some("invite")
+        );
+        assert_eq!(
+            kind("@ada:x.org", leave.clone(), Some(join.clone())).as_deref(),
+            Some("leave")
+        );
+        assert_eq!(
+            kind("@bob:x.org", leave.clone(), Some(join.clone())).as_deref(),
+            Some("kick")
+        );
+        assert_eq!(
+            kind("@bob:x.org", ban.clone(), Some(join.clone())).as_deref(),
+            Some("ban")
+        );
+        assert_eq!(
+            kind("@ada:x.org", leave.clone(), Some(invite.clone())).as_deref(),
+            Some("reject")
+        );
+        assert_eq!(
+            kind("@bob:x.org", leave.clone(), Some(ban)).as_deref(),
+            Some("unban")
+        );
+
+        let renamed = member(
+            "@ada:x.org",
+            "@ada:x.org",
+            serde_json::json!({"membership": "join", "displayname": "Ada L"}),
+            Some(join.clone()),
+        )
+        .and_then(|message| message.membership)
+        .unwrap();
+        assert_eq!(renamed.kind, "name");
+        assert_eq!(renamed.display_name.as_deref(), Some("Ada L"));
+        assert_eq!(renamed.previous_display_name.as_deref(), Some("Ada"));
+
+        // An avatar change says nothing worth a line.
+        let avatar = serde_json::json!({
+            "membership": "join",
+            "displayname": "Ada",
+            "avatar_url": "mxc://x.org/a",
+        });
+        assert_eq!(kind("@ada:x.org", avatar, Some(join)), None);
     }
 
     #[test]
