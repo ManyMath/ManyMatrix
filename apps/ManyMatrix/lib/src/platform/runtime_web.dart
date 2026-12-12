@@ -1,3 +1,5 @@
+import 'dart:js_interop';
+
 import 'homeserver_policy.dart';
 
 /// Ordinary browsers run the Rust core in an account-scoped module Worker.
@@ -27,3 +29,12 @@ String defaultLibraryPath() => '';
 /// Async to match the native variant, which resolves a platform directory.
 Future<String> defaultStorePath(String accountId) async =>
     'manymatrix-web-store-$accountId';
+
+@JS('window.location.reload')
+external void _reloadWindow();
+
+/// Reloads the page, which loads the engine again.
+bool reloadPage() {
+  _reloadWindow();
+  return true;
+}

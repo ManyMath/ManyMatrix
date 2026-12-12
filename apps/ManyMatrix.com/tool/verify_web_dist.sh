@@ -44,6 +44,7 @@ required_files=(
   assets/brand/og.png
   chat/index.html
   chat/flutter_bootstrap.js
+  chat/assets/fonts/roboto/Roboto-Regular.ttf
   chat/main.dart.js
   chat/manymatrix_worker.js
   chat/manymatrix_worker_protocol.mjs
@@ -90,6 +91,16 @@ if [[ -s "$dist_dir/chat/flutter_service_worker.js" ]]; then
   echo "composed chat app unexpectedly contains an active service worker" >&2
   exit 1
 fi
+# CanvasKit must load from the build itself. Glyph fallback is left to the
+# engine's default so messages in any script or with emoji still render.
+grep -Fq 'canvasKitBaseUrl:"canvaskit/"' <(tr -d ' \n' <"$dist_dir/chat/flutter_bootstrap.js") || {
+  echo "chat/flutter_bootstrap.js does not load CanvasKit from the build" >&2
+  exit 1
+}
+grep -Fq '"family":"Roboto"' <(tr -d ' \n' <"$dist_dir/chat/assets/FontManifest.json") || {
+  echo "the chat app does not bundle the Roboto family" >&2
+  exit 1
+}
 
 mkdir -p "$download_dir"
 python3 -m http.server "$port" \

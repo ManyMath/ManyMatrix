@@ -67,3 +67,7 @@ final _storeLocator = AccountStoreLocator(
 /// directory by earlier builds are moved here on first use.
 Future<String> defaultStorePath(String accountId) =>
     _storeLocator.pathFor(accountId);
+
+/// Reloads the app where that means something (a browser page). Native
+/// builds return false and retry in place.
+bool reloadPage() => false;

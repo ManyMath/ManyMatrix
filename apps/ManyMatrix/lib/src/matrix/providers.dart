@@ -27,6 +27,20 @@ final matrixServiceProvider = Provider<MatrixService>((ref) {
   return service;
 });
 
+/// How long the engine may take to start before the app gives up on it.
+const engineStartupTimeout = Duration(seconds: 20);
+
+/// Starts the Matrix engine at launch. An error means the app cannot work
+/// until it is reloaded.
+final engineStartupProvider = FutureProvider<void>((ref) async {
+  if (!matrixRuntimeSupported) return;
+  final service = ref.watch(matrixServiceProvider);
+  if (service is! EngineStartupService) return;
+  await (service as EngineStartupService).startEngine().timeout(
+    engineStartupTimeout,
+  );
+});
+
 /// Drives sign-in / restore / sign-out and exposes the current [AuthState].
 ///
 /// Multi-account aware: restoring/signing in/out act on whichever account is

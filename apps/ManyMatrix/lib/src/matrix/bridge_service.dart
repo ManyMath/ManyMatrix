@@ -305,6 +305,13 @@ abstract interface class SyncHealthService {
   Stream<bool> get reconnectingChanges;
 }
 
+/// Optional engine start: loads the Matrix engine (the native library, or
+/// the WASM worker on the web) before anyone signs in, so a broken engine
+/// shows up at launch instead of at the first sign-in.
+abstract interface class EngineStartupService {
+  Future<void> startEngine();
+}
+
 /// Whether a sync status report means the loop is retrying. Every other
 /// report, including the loop stopping, means it is not.
 bool syncStatusMeansReconnecting(Map<String, dynamic> status) =>
@@ -556,6 +563,7 @@ class BridgeMatrixService
         ProfileService,
         RegistrationService,
         SyncHealthService,
+        EngineStartupService,
         ReactionMatrixService,
         SuspendableMatrixService,
         ReauthenticatingMatrixService {
@@ -621,6 +629,9 @@ class BridgeMatrixService
 
   @override
   String? get currentDeviceId => _deviceId;
+
+  @override
+  Future<void> startEngine() => _ensureInitialized();
 
   Future<void> _ensureInitialized() async {
     if (_bridgeInitialized) return;

@@ -7,6 +7,7 @@ import 'login/login_page.dart';
 import 'matrix/account.dart';
 import 'matrix/auth.dart';
 import 'matrix/providers.dart';
+import 'platform/runtime.dart';
 import 'rooms/rooms_page.dart';
 import 'theme.dart';
 
@@ -27,7 +28,7 @@ class ManyMatrixApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       builder: (context, child) =>
           ReconnectingLine(child: child ?? const SizedBox.shrink()),
-      home: const AuthGate(),
+      home: const EngineGate(child: AuthGate()),
     );
   }
 }
@@ -95,6 +96,46 @@ class ReconnectingLine extends ConsumerWidget {
 
 /// Routes the shell by authentication state: splash while restoring a
 /// persisted session, login when signed out, rooms when signed in.
+/// Shows [child] unless the Matrix engine failed to start, in which case it
+/// shows one plain screen that offers to try again.
+class EngineGate extends ConsumerWidget {
+  const EngineGate({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final startup = ref.watch(engineStartupProvider);
+    if (!startup.hasError || startup.isLoading) return child;
+    return EngineFailurePage(
+      onReload: () {
+        if (!reloadPage()) ref.invalidate(engineStartupProvider);
+      },
+    );
+  }
+}
+
+class EngineFailurePage extends StatelessWidget {
+  const EngineFailurePage({super.key, required this.onReload});
+
+  final VoidCallback onReload;
+
+  @override
+  Widget build(BuildContext context) {
+    return MScaffold(
+      body: Center(
+        child: MEmptyState(
+          title: 'ManyMatrix could not start',
+          description: 'Your saved accounts are still on this device.',
+          actions: <Widget>[
+            MButton(onPressed: onReload, child: const Text('Try again')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class AuthGate extends ConsumerWidget {
   const AuthGate({super.key});
 
