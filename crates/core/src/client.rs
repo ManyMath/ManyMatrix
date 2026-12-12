@@ -1400,6 +1400,7 @@ impl ManyMatrixClient {
                     avatar_url,
                     last_message,
                     unread_count: unread.notification_count,
+                    mention_count: unread.highlight_count,
                     is_synced: room.is_synced(),
                 }
             }

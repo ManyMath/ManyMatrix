@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:manymatrix/manymatrix.dart';
 
 String matrixUserDisplayName(String userId) {
@@ -54,6 +55,70 @@ Map<String, String> memberNamesFromProfiles(
             ? '$name (${profile.userId})'
             : name,
   };
+}
+
+/// Whether someone else's message mentions [userId]: a link to them, their
+/// user ID, or their local part or [displayName] as a whole word.
+bool messageMentions(
+  MessageEvent message, {
+  required String userId,
+  String? displayName,
+}) {
+  if (message.sender == userId || isDeletedMessage(message)) return false;
+  final formatted = message.formattedBody;
+  if (formatted != null &&
+      (formatted.contains('matrix.to/#/$userId') ||
+          formatted.contains('matrix.to/#/${Uri.encodeComponent(userId)}'))) {
+    return true;
+  }
+  final text = message.body.toLowerCase();
+  if (text.contains(userId.toLowerCase())) return true;
+  bool hasWord(String term) {
+    final word = term.trim().toLowerCase();
+    if (word.isEmpty) return false;
+    return RegExp(
+      '(^|[^\\p{L}\\p{N}_])${RegExp.escape(word)}(\$|[^\\p{L}\\p{N}_])',
+      unicode: true,
+    ).hasMatch(text);
+  }
+
+  return hasWord(matrixUserDisplayName(userId)) ||
+      (displayName != null && hasWord(displayName));
+}
+
+/// The `@` word the caret is in: where its `@` starts and what has been
+/// typed between the `@` and the caret. Null when the caret is not in one,
+/// or when text is selected.
+({int start, String query})? mentionAtCaret(TextEditingValue value) {
+  final selection = value.selection;
+  if (!selection.isValid || !selection.isCollapsed) return null;
+  final caret = selection.baseOffset;
+  if (caret > value.text.length) return null;
+  final match = RegExp(
+    r'(?:^|\s)@([^\s@]*)$',
+  ).firstMatch(value.text.substring(0, caret));
+  if (match == null) return null;
+  final query = match.group(1)!;
+  return (start: caret - query.length - 1, query: query);
+}
+
+/// [value] with the `@` and what follows it up to the caret replaced by
+/// [name], and the caret after the name and one space. Text after the caret
+/// is kept as it is.
+TextEditingValue completeMentionAtCaret(TextEditingValue value, String name) {
+  final mention = mentionAtCaret(value);
+  if (mention == null) return value;
+  final text = value.text;
+  final caret = value.selection.baseOffset;
+  // Step over a space that already follows instead of adding another.
+  final spaced = caret < text.length && RegExp(r'\s').hasMatch(text[caret]);
+  final inserted = spaced ? name : '$name ';
+  return TextEditingValue(
+    text: text.replaceRange(mention.start, caret, inserted),
+    selection: TextSelection.collapsed(
+      offset: mention.start + inserted.length + (spaced ? 1 : 0),
+    ),
+  );
 }
 
 /// First letter of [name] for an avatar, skipping a leading Matrix sigil.

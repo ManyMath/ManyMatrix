@@ -942,10 +942,7 @@ class _Composer extends HookConsumerWidget {
     final initialDraft = target?.kind == _ComposeTargetKind.edit
         ? target!.message.body
         : '';
-    final controller = useMController<String>(initialDraft, [
-      roomId,
-      targetKey,
-    ]);
+    final controller = useMTextController(initialDraft, [roomId, targetKey]);
     final htmlController = useMController<String>('', [roomId]);
     final mode = useState(_ComposerMode.text);
     final messageOptionsOpen = useState(false);
@@ -1173,6 +1170,44 @@ class _Composer extends HookConsumerWidget {
     }
 
     final composeMode = target == null ? mode.value : _ComposerMode.text;
+    // The controller notifies on caret moves too, so this follows the caret.
+    final mentionQuery = mentionAtCaret(
+      controller.editingValue,
+    )?.query.toLowerCase();
+    final mentionCandidates = <String>[];
+    if (mentionQuery != null) {
+      final ownId = ref.watch(currentUserIdProvider);
+      final members =
+          ref.watch(roomMembersProvider(roomId)).valueOrNull ?? const [];
+      final names = ref.watch(roomMemberNamesProvider(roomId)).valueOrNull;
+      for (final userId in members) {
+        if (userId == ownId) continue;
+        final words = <String>[
+          ...memberName(userId, names).toLowerCase().split(RegExp(r'\s+')),
+          userId.substring(1).toLowerCase(),
+        ];
+        if (words.any((word) => word.startsWith(mentionQuery))) {
+          mentionCandidates.add(userId);
+        }
+      }
+      mentionCandidates.sort(
+        (a, b) => memberName(
+          a,
+          names,
+        ).toLowerCase().compareTo(memberName(b, names).toLowerCase()),
+      );
+      if (mentionCandidates.length > 5) mentionCandidates.length = 5;
+    }
+
+    void completeMention(String userId) {
+      final names = ref.read(roomMemberNamesProvider(roomId)).valueOrNull;
+      controller.editingValue = completeMentionAtCaret(
+        controller.editingValue,
+        memberName(userId, names),
+      );
+      composerFocus.requestFocus();
+    }
+
     final canSend =
         draft.trim().isNotEmpty &&
         (composeMode != _ComposerMode.html || htmlDraft.trim().isNotEmpty);
@@ -1219,6 +1254,15 @@ class _Composer extends HookConsumerWidget {
                       semanticLabel: '${option.label} message type',
                     ),
                 ],
+              ),
+            ),
+          if (mentionCandidates.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _MentionSuggestions(
+                roomId: roomId,
+                userIds: mentionCandidates,
+                onSelected: completeMention,
               ),
             ),
           if (target == null && mode.value == _ComposerMode.html)
@@ -1342,6 +1386,70 @@ bool get _hardwareKeyboardExpected => switch (defaultTargetPlatform) {
   TargetPlatform.android || TargetPlatform.iOS => false,
   _ => true,
 };
+
+/// Room members matching the `@` word being typed, to complete it with.
+class _MentionSuggestions extends ConsumerWidget {
+  const _MentionSuggestions({
+    required this.roomId,
+    required this.userIds,
+    required this.onSelected,
+  });
+
+  final String roomId;
+  final List<String> userIds;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = MTheme.of(context);
+    final names = ref.watch(roomMemberNamesProvider(roomId)).valueOrNull;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.colors.background,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: theme.colors.border),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            for (final userId in userIds)
+              MButton(
+                variant: MButtonVariant.ghost,
+                size: MButtonSize.sm,
+                onPressed: () => onSelected(userId),
+                semanticLabel: 'Mention ${memberName(userId, names)}',
+                child: Row(
+                  children: <Widget>[
+                    Flexible(
+                      child: Text(
+                        memberName(userId, names),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        userId,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.caption.copyWith(
+                          color: theme.colors.mutedForeground,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class _ComposeTargetBanner extends ConsumerWidget {
   const _ComposeTargetBanner({required this.target, required this.onClear});

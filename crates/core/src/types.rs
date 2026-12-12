@@ -96,6 +96,7 @@ mod tests {
             avatar_url: None,
             last_message: None,
             unread_count: 0,
+            mention_count: 0,
             is_synced: false,
         };
 
@@ -112,6 +113,10 @@ pub struct RoomSummary {
     pub avatar_url: Option<String>,
     pub last_message: Option<LastMessage>,
     pub unread_count: u64,
+    /// Unread messages that mention the user, as the homeserver's
+    /// notification rules count them.
+    #[serde(default)]
+    pub mention_count: u64,
     /// Whether the room's full state has arrived through sync.
     pub is_synced: bool,
 }

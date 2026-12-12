@@ -536,6 +536,109 @@ void main() {
     expect(find.text('Replying to Bob Builder'), findsOneWidget);
   });
 
+  testWidgets('a message that mentions you stands out', (tester) async {
+    final service = _FakeMatrixService(
+      initialMessages: <MessageEvent>[
+        _message(r'$event-1', sender: '@bob:example.org', body: 'Lunch?'),
+        _message(
+          r'$event-2',
+          sender: '@bob:example.org',
+          body: 'alice, are you in?',
+        ),
+      ],
+    );
+    await _pumpChat(tester, service);
+
+    expect(find.textContaining('mentions you'), findsOneWidget);
+  });
+
+  testWidgets('typing @ suggests room members to mention', (tester) async {
+    final service = _FakeMatrixService(initialMessages: const <MessageEvent>[])
+      ..members = const <String>[
+        '@alice:example.org',
+        '@bob:example.org',
+        '@kim:example.org',
+      ]
+      ..profiles = const <RoomMemberProfile>[
+        RoomMemberProfile(
+          userId: '@bob:example.org',
+          displayName: 'Bob Builder',
+        ),
+      ];
+    await _pumpChat(tester, service);
+
+    await tester.enterText(find.byType(EditableText), 'hey @');
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Mention Bob Builder'), findsOneWidget);
+    expect(find.bySemanticsLabel('Mention kim'), findsOneWidget);
+    expect(find.bySemanticsLabel('Mention alice'), findsNothing);
+
+    await tester.enterText(find.byType(EditableText), 'hey @bu');
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Mention kim'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('Mention Bob Builder'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+      'hey Bob Builder ',
+    );
+    expect(find.bySemanticsLabel('Mention Bob Builder'), findsNothing);
+  });
+
+  testWidgets('@ completion works at the caret in the middle of a draft', (
+    tester,
+  ) async {
+    final service = _FakeMatrixService(initialMessages: const <MessageEvent>[])
+      ..members = const <String>['@alice:example.org', '@bob:example.org']
+      ..profiles = const <RoomMemberProfile>[
+        RoomMemberProfile(
+          userId: '@bob:example.org',
+          displayName: 'Bob Builder',
+        ),
+      ];
+    await _pumpChat(tester, service);
+
+    // Type "@bu" in the middle of a sentence, caret just after it.
+    await tester.enterText(find.byType(EditableText), 'ask  about it');
+    await tester.pump();
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: 'ask @bu about it',
+        selection: TextSelection.collapsed(offset: 7),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Mention Bob Builder'), findsOneWidget);
+
+    // Moving the caret out of the word hides the suggestion.
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: 'ask @bu about it',
+        selection: TextSelection.collapsed(offset: 16),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Mention Bob Builder'), findsNothing);
+
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: 'ask @bu about it',
+        selection: TextSelection.collapsed(offset: 7),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Mention Bob Builder'));
+    await tester.pumpAndSettle();
+
+    final editing = tester
+        .widget<EditableText>(find.byType(EditableText))
+        .controller
+        .value;
+    expect(editing.text, 'ask Bob Builder about it');
+    expect(editing.selection, const TextSelection.collapsed(offset: 16));
+  });
+
   testWidgets('React adds the chosen reaction and the chip removes it', (
     tester,
   ) async {
@@ -1322,7 +1425,9 @@ class _FakeMatrixService
   Future<void> sendReadReceipt(String roomId, String eventId) async {}
 
   @override
-  Future<List<String>> roomMembers(String roomId) async => const <String>[];
+  Future<List<String>> roomMembers(String roomId) async => members;
+
+  List<String> members = const <String>[];
 
   @override
   Future<RoomDetails> roomDetails(String roomId) async =>

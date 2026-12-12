@@ -14,6 +14,7 @@ void main() {
           'timestamp': 1234567890,
         },
         'unread_count': 5,
+        'mention_count': 2,
         'is_synced': false,
       };
       final room = RoomSummary.fromJson(json);
@@ -22,6 +23,8 @@ void main() {
       expect(room.avatarUrl, 'mxc://matrix.org/abc');
       expect(room.lastMessage?.body, 'Hello');
       expect(room.unreadCount, 5);
+      expect(room.mentionCount, 2);
+      expect(room.toJson()['mention_count'], 2);
       expect(room.isSynced, isFalse);
     });
 
@@ -36,6 +39,7 @@ void main() {
       final room = RoomSummary.fromJson(json);
       expect(room.avatarUrl, isNull);
       expect(room.lastMessage, isNull);
+      expect(room.mentionCount, 0);
       expect(room.isSynced, isTrue);
     });
 

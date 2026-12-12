@@ -403,6 +403,56 @@ async fn own_display_name_can_be_set(kind: ServerKind) -> Result<()> {
 
 test_harness::e2e_test!(own_display_name_can_be_set);
 
+/// A message that names the user counts as a mention in their room list.
+async fn mentions_are_counted(kind: ServerKind) -> Result<()> {
+    let server = TestHomeserver::start(kind).await?;
+    let run_result: Result<()> = async {
+        let alice_reg = server.register_user("alice_mention", "password1").await?;
+        let bob_reg = server.register_user("bob_mention", "password2").await?;
+
+        let alice_store = tempfile::tempdir()?;
+        let alice = ManyMatrixClient::new(server.base_url(), alice_store.path()).await?;
+        alice.login(&alice_reg.localpart, "password1").await?;
+        let room_id = alice
+            .create_room(CreateRoomOptions {
+                invite: vec![bob_reg.user_id.clone()],
+                ..Default::default()
+            })
+            .await?;
+        alice.sync_once().await?;
+
+        let bob_store = tempfile::tempdir()?;
+        let bob = ManyMatrixClient::new(server.base_url(), bob_store.path()).await?;
+        bob.login(&bob_reg.localpart, "password2").await?;
+        bob.sync_once().await?;
+        bob.join_room(&room_id).await?;
+        bob.sync_once().await?;
+        bob.send_text(&room_id, "Anyone for lunch?").await?;
+        bob.send_text(&room_id, "alice_mention, are you coming?")
+            .await?;
+
+        let mut counts = (0, 0);
+        for _ in 0..10 {
+            alice.sync_once_with_timeout(Duration::from_secs(2)).await?;
+            let rooms = alice.joined_rooms().await;
+            let room = rooms
+                .iter()
+                .find(|room| room.room_id == room_id)
+                .expect("alice is in the room");
+            counts = (room.unread_count, room.mention_count);
+            if counts.0 >= 2 {
+                break;
+            }
+        }
+        assert_eq!(counts, (2, 1), "(unread, mentions)");
+        Ok(())
+    }
+    .await;
+    server.finish(run_result).await
+}
+
+test_harness::e2e_test!(mentions_are_counted);
+
 /// A TCP relay to the homeserver that can drop every connection, current and
 /// new, to stand in for a network outage.
 struct FlakyRelay {

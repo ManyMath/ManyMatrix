@@ -820,6 +820,7 @@ void main() {
             roomId: '!newer:example.org',
             displayName: 'Beta room',
             unreadCount: 3,
+            mentionCount: 1,
             lastMessage: LastMessage(
               sender: '@alice:example.org',
               body: 'Latest update',
@@ -835,6 +836,8 @@ void main() {
       );
       expect(find.text('You: Latest update'), findsOneWidget);
       expect(find.text('Bob Builder: Older update'), findsOneWidget);
+      expect(find.text('@1'), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
 
       await _enterField(tester, find.byType(MTextField).first, 'Builder');
       expect(find.text('Alpha room'), findsOneWidget);

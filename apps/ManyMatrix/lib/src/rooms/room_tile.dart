@@ -42,10 +42,12 @@ class RoomTile extends StatelessWidget {
         ? null
         : formatRoomListTimestamp(preview.timestamp);
     final unread = room.unreadCount > 0;
+    final mentions = room.mentionCount;
     final semantics = <String>[
       'Open room ${room.displayName}',
       if (unread)
         '${room.unreadCount} unread ${room.unreadCount == 1 ? 'message' : 'messages'}',
+      if (mentions > 0) '$mentions ${mentions == 1 ? 'mention' : 'mentions'}',
       if (previewText != null) previewText,
       if (timestamp != null) timestamp,
     ].join(', ');
@@ -96,7 +98,21 @@ class RoomTile extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
         ),
-        trailing: unread
+        trailing: mentions > 0
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  MBadge(child: Text('@${_compactUnreadCount(mentions)}')),
+                  if (room.unreadCount > mentions) ...<Widget>[
+                    const SizedBox(width: 4),
+                    MBadge(
+                      variant: MBadgeVariant.secondary,
+                      child: Text(_compactUnreadCount(room.unreadCount)),
+                    ),
+                  ],
+                ],
+              )
+            : unread
             ? MBadge(child: Text(_compactUnreadCount(room.unreadCount)))
             : null,
         selected: selected,

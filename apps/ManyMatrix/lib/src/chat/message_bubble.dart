@@ -95,6 +95,14 @@ class MessageBubble extends HookConsumerWidget {
         .watch(roomMemberNamesProvider(message.roomId))
         .valueOrNull;
     final author = isMine ? 'You' : memberName(message.sender, names);
+    final currentUserId = ref.watch(currentUserIdProvider);
+    final mentionsMe =
+        currentUserId != null &&
+        messageMentions(
+          message,
+          userId: currentUserId,
+          displayName: ref.watch(ownDisplayNameProvider).valueOrNull,
+        );
     final messageText = _displayBody(message);
     final body = message.msgtype == 'm.emote'
         ? '* $author $messageText'
@@ -290,7 +298,8 @@ class MessageBubble extends HookConsumerWidget {
                         padding: const EdgeInsets.only(bottom: 3),
                         child: Text(
                           '$author  ${formatTimestamp(message.timestamp)}'
-                          '${message.editedAt == null ? '' : ' edited'}',
+                          '${message.editedAt == null ? '' : ' edited'}'
+                          '${mentionsMe ? '  mentions you' : ''}',
                           style: theme.typography.caption.copyWith(
                             color: theme.colors.mutedForeground,
                           ),
@@ -308,13 +317,19 @@ class MessageBubble extends HookConsumerWidget {
                           Expanded(
                             child: Container(
                               width: double.infinity,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
+                              padding: EdgeInsets.symmetric(
+                                horizontal: mentionsMe ? 10.5 : 12,
+                                vertical: mentionsMe ? 6.5 : 8,
                               ),
                               decoration: BoxDecoration(
                                 color: background,
                                 borderRadius: BorderRadius.circular(8),
+                                border: mentionsMe
+                                    ? Border.all(
+                                        color: theme.colors.primary,
+                                        width: 1.5,
+                                      )
+                                    : null,
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,

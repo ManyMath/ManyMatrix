@@ -5,6 +5,9 @@ class RoomSummary {
   final String? avatarUrl;
   final LastMessage? lastMessage;
   final int unreadCount;
+
+  /// Unread messages that mention the user.
+  final int mentionCount;
   final bool isSynced;
 
   RoomSummary({
@@ -13,6 +16,7 @@ class RoomSummary {
     this.avatarUrl,
     this.lastMessage,
     required this.unreadCount,
+    this.mentionCount = 0,
     this.isSynced = true,
   });
 
@@ -24,6 +28,7 @@ class RoomSummary {
             ? LastMessage.fromJson(json['last_message'] as Map<String, dynamic>)
             : null,
         unreadCount: json['unread_count'] as int,
+        mentionCount: json['mention_count'] as int? ?? 0,
         isSynced: json['is_synced'] as bool? ?? true,
       );
 
@@ -33,6 +38,7 @@ class RoomSummary {
         'avatar_url': avatarUrl,
         'last_message': lastMessage?.toJson(),
         'unread_count': unreadCount,
+        'mention_count': mentionCount,
         'is_synced': isSynced,
       };
 }
