@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:manyui/manyui.dart';
-import 'package:manyui_riverpod/manyui_riverpod.dart';
 
 import '../accounts/accounts_dialog.dart';
 import '../branding.dart';
@@ -179,13 +178,7 @@ class LoginPage extends HookConsumerWidget {
               onPressed: busy ? null : () => showAccountsDialog(context),
               child: const Text('Accounts'),
             ),
-          MIconButton(
-            onPressed: () => ref.toggleMThemeMode(themeModeProvider),
-            label: 'Toggle theme',
-            icon: ref.watchMThemeMode(themeModeProvider) == MThemeMode.dark
-                ? MIconData.sun
-                : MIconData.moon,
-          ),
+          const ThemeToggleButton(),
         ],
       ),
       body: Center(

@@ -5,7 +5,6 @@ import 'package:flutter/widgets.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:manyui/manyui.dart';
 import 'package:manyui_hooks/manyui_hooks.dart';
-import 'package:manyui_riverpod/manyui_riverpod.dart';
 import 'package:manymatrix/manymatrix.dart';
 
 import '../accounts/accounts_dialog.dart';
@@ -54,13 +53,7 @@ class RoomsPage extends ConsumerWidget {
                 compact: compactHeader,
                 onPressed: () => _openThreads(context, ref),
               ),
-              MIconButton(
-                onPressed: () => ref.toggleMThemeMode(themeModeProvider),
-                label: 'Toggle theme',
-                icon: ref.watchMThemeMode(themeModeProvider) == MThemeMode.dark
-                    ? MIconData.sun
-                    : MIconData.moon,
-              ),
+              const ThemeToggleButton(),
               if (compactHeader)
                 MIconButton(
                   icon: MIconData.network,
