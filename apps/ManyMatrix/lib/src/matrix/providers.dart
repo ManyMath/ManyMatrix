@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:manymatrix/manymatrix.dart';
 
@@ -133,7 +135,7 @@ class AuthController extends Notifier<AuthState> {
       if (account.localCleanupRequired) {
         state = _reconnectState(
           account,
-          'Saved data for this account is invalid. Use Accounts > Forget to remove it from this browser.',
+          'ManyMatrix cannot open this account\'s saved sign-in. Use Accounts > Forget to remove it, then add the account again.',
         );
         return;
       }
@@ -171,7 +173,7 @@ class AuthController extends Notifier<AuthState> {
           state = _reauthState(
             account,
             'The saved session belongs to $userId, not ${account.userId}. Sign in again with the saved account.'
-            '${cleanupError == null ? '' : ' Local session cleanup did not complete; use Accounts > Forget to retry.'}',
+            '${cleanupError == null ? '' : ' ManyMatrix could not remove the other session from this device; use Accounts > Forget to try again.'}',
           );
           return;
         }
@@ -535,9 +537,10 @@ class AuthController extends Notifier<AuthState> {
   }
 
   String _cleanupRetryMessage(SavedAccount account) {
-    return 'You are signed out, but ManyMatrix could not remove local data for '
-        '${account.label}. Close other ManyMatrix tabs, then use Accounts > '
-        'Forget to retry.';
+    final next = kIsWeb ? 'Close other ManyMatrix tabs, then use' : 'Use';
+    return 'You are signed out, but ManyMatrix could not remove '
+        '${account.label} from this device. $next Accounts > Forget to try '
+        'again.';
   }
 }
 

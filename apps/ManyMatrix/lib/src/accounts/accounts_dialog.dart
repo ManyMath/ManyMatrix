@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -177,7 +178,16 @@ class _AccountsDialogContent extends ConsumerWidget {
         if (activeId != null)
           MButton(
             variant: MButtonVariant.ghost,
-            onPressed: busy ? null : () => _signOut(context, ref),
+            onPressed: busy
+                ? null
+                : () => _signOut(
+                    context,
+                    ref,
+                    accounts
+                        .where((SavedAccount a) => a.id == activeId)
+                        .firstOrNull
+                        ?.label,
+                  ),
             child: const Text('Sign out'),
           ),
         MButton(
@@ -199,10 +209,14 @@ class _AccountsDialogContent extends ConsumerWidget {
     );
   }
 
-  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+  Future<void> _signOut(
+    BuildContext context,
+    WidgetRef ref,
+    String? label,
+  ) async {
     final confirmed = await showMConfirmDialog(
       context,
-      title: 'Sign out of this account?',
+      title: label == null ? 'Sign out?' : 'Sign out of "$label"?',
       message:
           'This removes the saved session from this device. Other saved accounts remain available.',
       confirmLabel: 'Sign out',
@@ -330,13 +344,10 @@ class _AccountRow extends ConsumerWidget {
           : () async {
               final confirmed = await showMConfirmDialog(
                 context,
-                title: 'Forget account?',
-                content: Builder(
-                  builder: (BuildContext ctx) => Text(
-                    account.label,
-                    style: MTheme.of(ctx).typography.code,
-                  ),
-                ),
+                title: 'Forget "${account.label}"?',
+                message:
+                    'This removes the account and its saved session from this '
+                    'device. You can add it again by signing in.',
                 confirmLabel: 'Forget',
                 confirmVariant: MButtonVariant.destructive,
               );
@@ -354,13 +365,14 @@ class _AccountRow extends ConsumerWidget {
                   await showMDialog<void>(
                     context,
                     builder: (ctx) => MDialogContent(
-                      title: 'Forget failed',
+                      title: 'Could not forget account',
                       maxWidth: 380,
                       content: MAlert(
                         variant: MAlertVariant.destructive,
                         message:
-                            'Local account data could not be removed. Close other '
-                            'ManyMatrix tabs and try again.\n\n${matrixErrorText(error)}',
+                            '${kIsWeb ? 'Close other ManyMatrix tabs and try '
+                                      'again.\n\n' : ''}'
+                            '${matrixErrorText(error)}',
                       ),
                       actions: <Widget>[
                         MButton(

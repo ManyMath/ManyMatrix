@@ -38,7 +38,7 @@ class RoomInfoPage extends HookConsumerWidget {
         title: 'Leave "$name"?',
         message:
             'You will stop receiving messages from this room. You may need another invitation to return.',
-        confirmLabel: 'Leave room',
+        confirmLabel: 'Leave',
         confirmVariant: MButtonVariant.destructive,
       );
       if (!confirmed || !context.mounted) return;
@@ -673,10 +673,13 @@ class _MemberTile extends ConsumerWidget {
     final reasonController = MController<String>('');
     final reasonFocus = FocusNode();
     final verb = action == _ModerationAction.kick ? 'Kick' : 'Ban';
+    final name =
+        ref.read(roomMemberNamesProvider(roomId)).valueOrNull?[userId] ??
+        userId;
 
     final confirmed = await showMConfirmDialog(
       context,
-      title: '$verb "$userId"?',
+      title: '$verb "$name"?',
       message: action == _ModerationAction.kick
           ? 'This removes them from the room. They can rejoin if the room is '
                 'public or they are re-invited.'
@@ -737,7 +740,7 @@ class _MemberTile extends ConsumerWidget {
       await showMDialog<void>(
         context,
         builder: (BuildContext ctx) => MDialogContent(
-          title: '$verb failed',
+          title: 'Could not ${verb.toLowerCase()} "$name"',
           maxWidth: 380,
           content: MAlert(
             variant: MAlertVariant.destructive,

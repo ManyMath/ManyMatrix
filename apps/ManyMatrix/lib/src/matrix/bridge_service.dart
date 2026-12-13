@@ -780,7 +780,7 @@ class BridgeMatrixService
       SessionProblem(
         message: cleanupError == null
             ? friendlySessionProblem(error)
-            : '${friendlySessionProblem(error)} Local session cleanup did not complete; retry reconnect or Forget.',
+            : '${friendlySessionProblem(error)} ManyMatrix could not remove the old session from this device; use Reconnect or Accounts > Forget to try again.',
         requiresReauth: requiresReauth,
         error: cleanupError ?? error,
       ),

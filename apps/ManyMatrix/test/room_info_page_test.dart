@@ -312,6 +312,24 @@ void main() {
     expect(find.text('K'), findsOneWidget);
   });
 
+  testWidgets('a ban confirmation names the member by display name', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        _FakeModerationService(),
+        const ['@bob:example.org'],
+        currentUserId: '@alice:example.org',
+        names: const {'@bob:example.org': 'Bob Builder'},
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(MButton, 'Ban'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ban "Bob Builder"?'), findsOneWidget);
+  });
+
   group('RoomInfoPage leave room', () {
     testWidgets('leaves only after confirmation', (tester) async {
       final service = _FakeModerationService();
@@ -333,7 +351,7 @@ void main() {
       expect(find.text('Leave "Test Room"?'), findsOneWidget);
       expect(service.leaveCalls, 0);
 
-      await tester.tap(find.widgetWithText(MButton, 'Leave room').last);
+      await tester.tap(find.widgetWithText(MButton, 'Leave'));
       await tester.pumpAndSettle();
 
       expect(service.leaveCalls, 1);
@@ -352,7 +370,7 @@ void main() {
 
       await tester.tap(find.widgetWithText(MButton, 'Leave room'));
       await tester.pump();
-      await tester.tap(find.widgetWithText(MButton, 'Leave room').last);
+      await tester.tap(find.widgetWithText(MButton, 'Leave'));
       await tester.pumpAndSettle();
 
       expect(service.leaveCalls, 1);
@@ -663,7 +681,7 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(find.text('Ban failed'), findsOneWidget);
+      expect(find.text('Could not ban "@bob:example.org"'), findsOneWidget);
       expect(service.banned, isEmpty);
     });
   });

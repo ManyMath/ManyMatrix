@@ -438,7 +438,7 @@ void main() {
       expect(auth, isA<AuthUnauthenticated>());
       expect(
         (auth as AuthUnauthenticated).error,
-        contains('Accounts > Forget to retry'),
+        contains('Accounts > Forget to try again'),
       );
       expect(container.read(accountsProvider), const <SavedAccount>[account]);
       expect(container.read(activeAccountIdProvider), account.id);

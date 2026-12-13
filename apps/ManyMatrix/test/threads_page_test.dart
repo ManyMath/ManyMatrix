@@ -106,7 +106,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Threads unavailable'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Threads unavailable'), findsOneWidget);
+    expect(find.text('Could not load threads'), findsOneWidget);
     expect(
       find.textContaining('This homeserver did not return a list of threads'),
       findsOneWidget,

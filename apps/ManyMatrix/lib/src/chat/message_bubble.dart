@@ -449,7 +449,7 @@ class MessageBubble extends HookConsumerWidget {
       await showMDialog<void>(
         context,
         builder: (BuildContext ctx) => MDialogContent(
-          title: 'Delete failed',
+          title: 'Could not delete message',
           maxWidth: 380,
           content: MAlert(
             variant: MAlertVariant.destructive,
@@ -500,7 +500,7 @@ class MessageBubble extends HookConsumerWidget {
       await showMDialog<void>(
         context,
         builder: (BuildContext ctx) => MDialogContent(
-          title: 'Download failed',
+          title: 'Could not download attachment',
           maxWidth: 380,
           content: MAlert(
             variant: MAlertVariant.destructive,

@@ -296,10 +296,9 @@ class ChatView extends HookConsumerWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: MAlert(
-                    title: 'Messages unavailable',
+                    title: 'Could not load messages',
                     variant: MAlertVariant.destructive,
-                    message:
-                        'Could not load messages: ${matrixErrorText(error)}',
+                    message: matrixErrorText(error),
                     maxWidth: 420,
                     actions: <Widget>[
                       MButton(
@@ -325,12 +324,11 @@ class ChatView extends HookConsumerWidget {
                       child: Padding(
                         padding: const EdgeInsets.all(16),
                         child: MAlert(
-                          title: 'Older messages unavailable',
+                          title: 'Could not load older messages',
                           variant: MAlertVariant.destructive,
                           message:
                               'The latest messages in this room are thread '
-                              'replies, and earlier messages could not be '
-                              'loaded.',
+                              'replies. Retry to load the ones before them.',
                           maxWidth: 420,
                           actions: <Widget>[
                             MButton(
@@ -684,10 +682,9 @@ class _ThreadPanel extends ConsumerWidget {
                             error: (error, _) => Padding(
                               padding: const EdgeInsets.all(12),
                               child: MAlert(
-                                title: 'Thread history unavailable',
+                                title: 'Could not load this thread',
                                 variant: MAlertVariant.destructive,
-                                message:
-                                    'Could not load this thread: ${matrixErrorText(error)}',
+                                message: matrixErrorText(error),
                                 actions: <Widget>[
                                   MButton(
                                     variant: MButtonVariant.outline,
@@ -927,9 +924,9 @@ class _ComposeTarget {
   };
 
   String get sendFailureLabel => switch (kind) {
-    _ComposeTargetKind.reply => 'Reply failed',
-    _ComposeTargetKind.edit => 'Edit failed',
-    _ComposeTargetKind.thread => 'Thread reply failed',
+    _ComposeTargetKind.reply => 'Could not send reply',
+    _ComposeTargetKind.edit => 'Could not save edit',
+    _ComposeTargetKind.thread => 'Could not send thread reply',
   };
 
   String get preview {
@@ -1129,7 +1126,8 @@ class _Composer extends HookConsumerWidget {
       } on Object catch (error) {
         if (operationIsCurrent(service, scope)) {
           sendError.value =
-              '${composeTarget?.sendFailureLabel ?? 'Send failed'}: ${matrixErrorText(error)}';
+              '${composeTarget?.sendFailureLabel ?? 'Could not send message'}. '
+              '${matrixErrorText(error)}';
         }
       } finally {
         if (operationIsCurrent(service, scope)) {

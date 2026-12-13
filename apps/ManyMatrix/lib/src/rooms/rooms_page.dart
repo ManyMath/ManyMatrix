@@ -366,9 +366,9 @@ class _RoomListBody extends HookConsumerWidget {
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: MAlert(
-                  title: 'Rooms unavailable',
+                  title: 'Could not load rooms',
                   variant: MAlertVariant.destructive,
-                  message: 'Could not load rooms: ${matrixErrorText(error)}',
+                  message: matrixErrorText(error),
                   maxWidth: 420,
                   actions: <Widget>[
                     MButton(
@@ -438,9 +438,9 @@ class _RoomListBody extends HookConsumerWidget {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: MAlert(
-            title: 'Invitations unavailable',
+            title: 'Could not load invitations',
             variant: MAlertVariant.destructive,
-            message: 'Could not load invitations: ${invites.error}',
+            message: matrixErrorText(invites.error!),
             actions: <Widget>[
               MButton(
                 variant: MButtonVariant.outline,

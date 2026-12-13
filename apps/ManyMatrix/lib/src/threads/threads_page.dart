@@ -107,7 +107,7 @@ class ThreadsPage extends HookConsumerWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(20),
                   child: MAlert(
-                    title: 'Threads unavailable',
+                    title: 'Could not load threads',
                     variant: MAlertVariant.destructive,
                     message:
                         'This homeserver did not return a list of threads. '
