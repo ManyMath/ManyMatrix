@@ -158,7 +158,7 @@ class LoginPage extends HookConsumerWidget {
         compactBreakpoint: accounts.isEmpty ? 340 : 520,
         title: 'ManyMatrix',
         leading: onCancel == null
-            ? const ManyMatrixMark(size: 28)
+            ? const ManyMatrixMark()
             : Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
@@ -168,7 +168,7 @@ class LoginPage extends HookConsumerWidget {
                     onPressed: busy ? null : onCancel,
                   ),
                   const SizedBox(width: 8),
-                  const ManyMatrixMark(size: 28),
+                  const ManyMatrixMark(),
                 ],
               ),
         actions: <Widget>[

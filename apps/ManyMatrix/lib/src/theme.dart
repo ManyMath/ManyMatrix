@@ -49,7 +49,9 @@ MThemeData manyMatrixDarkTheme() {
 /// system brightness, so the first click on a dark system selects light.
 /// The choice is kept for the next start.
 class ThemeToggleButton extends ConsumerWidget {
-  const ThemeToggleButton({super.key});
+  const ThemeToggleButton({super.key, this.size = MButtonSize.md});
+
+  final MButtonSize size;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -67,6 +69,7 @@ class ThemeToggleButton extends ConsumerWidget {
       },
       label: dark ? 'Use light theme' : 'Use dark theme',
       icon: dark ? MIconData.sun : MIconData.moon,
+      size: size,
     );
   }
 }

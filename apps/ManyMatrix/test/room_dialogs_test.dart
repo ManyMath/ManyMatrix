@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +9,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:manymatrix/manymatrix.dart';
 import 'package:manyui/manyui.dart';
 import 'package:manymatrix_app/src/app.dart';
+import 'package:manymatrix_app/src/theme.dart';
 import 'package:manymatrix_app/src/chat/chat_page.dart';
 import 'package:manymatrix_app/src/chat/invite_dialog.dart';
 import 'package:manymatrix_app/src/matrix/account.dart';
@@ -248,7 +251,7 @@ class FakeMatrixService implements MatrixService {
   }
 }
 
-Widget _app(FakeMatrixService service) {
+Widget _app(FakeMatrixService service, {bool realFont = false}) {
   const account = SavedAccount(
     id: 'test-account',
     label: '@alice:example.org',
@@ -262,9 +265,12 @@ Widget _app(FakeMatrixService service) {
       activeAccountIdProvider.overrideWith((ref) => account.id),
       matrixServiceProvider.overrideWithValue(service),
     ],
-    child: const MWidgetsApp(
-      debugShowCheckedModeBanner: false,
-      home: AuthGate(),
+    child: DefaultTextStyle(
+      style: TextStyle(fontFamily: realFont ? 'Roboto' : null),
+      child: const MWidgetsApp(
+        debugShowCheckedModeBanner: false,
+        home: AuthGate(),
+      ),
     ),
   );
 }
@@ -315,6 +321,16 @@ Finder _fieldLabeled(String label) {
   return find.ancestor(of: find.text(label), matching: find.byType(MField));
 }
 
+/// Header widths depend on the font, and the test font is far wider than
+/// the app's. Load the Roboto the web build bundles; [_app] with
+/// `realFont: true` lays text out in it, as the web engine does.
+Future<void> _loadRoboto() async {
+  final bytes = File('fonts/roboto/Roboto-Regular.ttf').readAsBytesSync();
+  await (FontLoader(
+    'Roboto',
+  )..addFont(Future<ByteData>.value(ByteData.sublistView(bytes)))).load();
+}
+
 void _setViewSize(WidgetTester tester, Size size) {
   final previousSize = tester.view.physicalSize;
   final previousDevicePixelRatio = tester.view.devicePixelRatio;
@@ -328,9 +344,10 @@ void _setViewSize(WidgetTester tester, Size size) {
 
 Future<void> _pumpToRooms(
   WidgetTester tester,
-  FakeMatrixService service,
-) async {
-  await tester.pumpWidget(_app(service));
+  FakeMatrixService service, {
+  bool realFont = false,
+}) async {
+  await tester.pumpWidget(_app(service, realFont: realFont));
   // AuthRestoring -> AuthAuthenticated (restoreSession returns a userId
   // immediately) -> rooms list loads.
   await tester.pump();
@@ -886,6 +903,104 @@ void main() {
 
       expect(find.bySemanticsLabel('Back to rooms'), findsWidgets);
       expect(find.text('No messages yet'), findsWidgets);
+      expect(tester.takeException(), isNull);
+      // The header's buttons share the title's row.
+      final title = tester.getCenter(find.text('Compact room').last);
+      final info = tester.getCenter(
+        find.byWidgetPredicate(
+          (widget) => widget is MIconButton && widget.label == 'Room info',
+        ),
+      );
+      expect((info.dy - title.dy).abs(), lessThan(8));
+    });
+
+    testWidgets('keeps the room list header on one row on a phone', (
+      tester,
+    ) async {
+      await tester.runAsync(_loadRoboto);
+      _setViewSize(tester, const Size(390, 760));
+      await _pumpToRooms(tester, FakeMatrixService(), realFont: true);
+      await tester.pumpAndSettle();
+
+      final brand = tester.getCenter(find.text('ManyMatrix'));
+      for (final label in <String>[
+        'Threads',
+        'Create or join a room',
+        'Accounts',
+      ]) {
+        final control = tester.getCenter(
+          find.bySemanticsLabel(RegExp('^$label')).first,
+        );
+        expect((control.dy - brand.dy).abs(), lessThan(8), reason: label);
+      }
+      final toggle = tester.getCenter(find.byType(ThemeToggleButton));
+      expect((toggle.dy - brand.dy).abs(), lessThan(8));
+      // The product name stays whole; the account line gives way first.
+      expect(
+        tester.getSize(find.text('ManyMatrix')).width,
+        moreOrLessEquals(
+          tester
+              .renderObject<RenderParagraph>(
+                find.descendant(
+                  of: find.text('ManyMatrix'),
+                  matching: find.byType(RichText),
+                ),
+              )
+              .getMaxIntrinsicWidth(double.infinity),
+        ),
+      );
+      // The icon-only buttons say what they are on hover too.
+      for (final tip in <String>['Threads', 'Accounts']) {
+        expect(
+          find.byWidgetPredicate((w) => w is MTooltip && w.message == tip),
+          findsOneWidget,
+          reason: tip,
+        );
+      }
+      expect(tester.takeException(), isNull);
+
+      // Both room actions are one tap away.
+      await tester.tap(find.bySemanticsLabel('Create or join a room'));
+      await tester.pumpAndSettle();
+      // The menu's items come before the empty room list's own buttons.
+      expect(find.text('Join room'), findsNWidgets(2));
+      await tester.tap(find.text('Create room').first);
+      await tester.pumpAndSettle();
+      expect(_fieldLabeled('Name (optional)'), findsOneWidget);
+    });
+
+    testWidgets('moves the header actions below the name at 320 px', (
+      tester,
+    ) async {
+      await tester.runAsync(_loadRoboto);
+      _setViewSize(tester, const Size(320, 640));
+      await _pumpToRooms(tester, FakeMatrixService(), realFont: true);
+      await tester.pumpAndSettle();
+
+      final name = find.descendant(
+        of: find.text('ManyMatrix'),
+        matching: find.byType(RichText),
+      );
+      expect(
+        tester.getSize(name).width,
+        moreOrLessEquals(
+          tester
+              .renderObject<RenderParagraph>(name)
+              .getMaxIntrinsicWidth(double.infinity),
+        ),
+      );
+      final brand = tester.getCenter(find.text('ManyMatrix'));
+      for (final label in <String>[
+        'Threads',
+        'Create or join a room',
+        'Accounts',
+      ]) {
+        final control = tester.getRect(
+          find.bySemanticsLabel(RegExp('^$label')).first,
+        );
+        expect(control.center.dy, greaterThan(brand.dy + 20), reason: label);
+        expect(control.right, lessThanOrEqualTo(320), reason: label);
+      }
       expect(tester.takeException(), isNull);
     });
 

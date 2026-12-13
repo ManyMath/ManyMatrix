@@ -380,6 +380,24 @@ void main() {
       // The app cannot create aliases, so it does not suggest doing so.
       expect(find.textContaining('alias such as'), findsNothing);
     });
+
+    testWidgets('goes back the way the chat does', (tester) async {
+      await tester.pumpWidget(
+        _app(_FakeModerationService(), const ['@alice:example.org']),
+      );
+      await tester.pump();
+
+      expect(find.widgetWithText(MButton, 'Back'), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is MIconButton &&
+              widget.icon == MIconData.chevronLeft &&
+              widget.label == 'Back to chat',
+        ),
+        findsOneWidget,
+      );
+    });
   });
 
   group('RoomInfoPage encryption status', () {

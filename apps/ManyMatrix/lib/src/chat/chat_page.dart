@@ -37,6 +37,9 @@ class ChatPage extends ConsumerWidget {
     return MScaffold(
       header: MAppHeader(
         title: name,
+        // Two icon buttons fit beside the title on a phone; stacking them
+        // spent a row of the conversation on them.
+        compactBreakpoint: 300,
         leading: MIconButton(
           icon: MIconData.chevronLeft,
           label: 'Back to rooms',
@@ -647,8 +650,21 @@ class _ThreadPanel extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   MSectionHeader(
-                    title: 'Thread - $replyCountLabel',
+                    title: 'Thread',
                     titleMaxLines: 1,
+                    status: Semantics(
+                      container: true,
+                      label: replyCountLabel,
+                      excludeSemantics: true,
+                      child: MBadge(
+                        variant: MBadgeVariant.secondary,
+                        child: Text(
+                          totalReplyCount > 99 ? '99+' : '$totalReplyCount',
+                        ),
+                      ),
+                    ),
+                    // Keep the close button beside the title on a phone.
+                    compactBreakpoint: 0,
                     actions: <Widget>[
                       MIconButton(
                         icon: MIconData.close,

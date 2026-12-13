@@ -47,52 +47,57 @@ class RoomsPage extends ConsumerWidget {
           header: MAppHeader(
             title: 'ManyMatrix',
             subtitle: userId,
-            leading: const ManyMatrixMark(size: 28),
+            leading: const ManyMatrixMark(),
             actions: <Widget>[
               _ThreadsShortcut(
                 compact: compactHeader,
                 onPressed: () => _openThreads(context, ref),
               ),
-              const ThemeToggleButton(),
+              // On a phone both room actions sit behind one button, so the
+              // header keeps to one row.
               if (compactHeader)
-                MIconButton(
-                  icon: MIconData.network,
-                  label: 'Join room',
-                  size: MButtonSize.sm,
-                  onPressed: () => showJoinRoomDialog(context, ref),
+                _AddRoomMenuButton(
+                  onCreate: () => showCreateRoomDialog(context, ref),
+                  onJoin: () => showJoinRoomDialog(context, ref),
                 )
-              else
+              else ...<Widget>[
                 MButton(
                   variant: MButtonVariant.ghost,
                   size: MButtonSize.sm,
                   onPressed: () => showJoinRoomDialog(context, ref),
                   child: const Text('Join room'),
                 ),
-              if (compactHeader)
-                MIconButton(
-                  icon: MIconData.plus,
-                  label: 'Create room',
-                  size: MButtonSize.sm,
-                  variant: MButtonVariant.primary,
-                  onPressed: () => showCreateRoomDialog(context, ref),
-                )
-              else
                 MButton(
                   size: MButtonSize.sm,
                   onPressed: () => showCreateRoomDialog(context, ref),
                   child: const Text('Create room'),
                 ),
-              MButton(
-                variant: MButtonVariant.ghost,
-                size: MButtonSize.sm,
-                onPressed: () => showAccountsDialog(context),
-                semanticLabel: 'Accounts',
-                child: MAvatar(
-                  size: 24,
-                  fallback: Text(
-                    ownName == null
-                        ? _accountInitial(userId)
-                        : nameInitial(ownName),
+              ],
+              // The phone row's controls share one size, which keeps a
+              // Threads badge on the name's row at 390 px.
+              ThemeToggleButton(
+                size: compactHeader ? MButtonSize.sm : MButtonSize.md,
+              ),
+              MTooltip(
+                message: 'Accounts',
+                excludeFromSemantics: true,
+                child: MButton(
+                  variant: MButtonVariant.ghost,
+                  size: MButtonSize.sm,
+                  style: compactHeader
+                      ? const MButtonStyleDelta(
+                          padding: EdgeInsets.symmetric(horizontal: 8),
+                        )
+                      : null,
+                  onPressed: () => showAccountsDialog(context),
+                  semanticLabel: 'Accounts',
+                  child: MAvatar(
+                    size: 24,
+                    fallback: Text(
+                      ownName == null
+                          ? _accountInitial(userId)
+                          : nameInitial(ownName),
+                    ),
                   ),
                 ),
               ),
@@ -132,6 +137,68 @@ class RoomsPage extends ConsumerWidget {
   }
 }
 
+/// A plus button that opens a small menu with Create room and Join room.
+class _AddRoomMenuButton extends StatefulWidget {
+  const _AddRoomMenuButton({required this.onCreate, required this.onJoin});
+
+  final VoidCallback onCreate;
+  final VoidCallback onJoin;
+
+  @override
+  State<_AddRoomMenuButton> createState() => _AddRoomMenuButtonState();
+}
+
+class _AddRoomMenuButtonState extends State<_AddRoomMenuButton> {
+  final MPopoverController _controller = MPopoverController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget item(String label, VoidCallback onPressed, void Function() close) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: MButton(
+          variant: MButtonVariant.ghost,
+          size: MButtonSize.sm,
+          onPressed: () {
+            close();
+            onPressed();
+          },
+          child: Align(alignment: Alignment.centerLeft, child: Text(label)),
+        ),
+      );
+    }
+
+    return MPopover(
+      controller: _controller,
+      semanticLabel: 'Room actions',
+      popoverBuilder: (context, close) => SizedBox(
+        width: 180,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            item('Create room', widget.onCreate, close),
+            item('Join room', widget.onJoin, close),
+          ],
+        ),
+      ),
+      child: MIconButton(
+        icon: MIconData.plus,
+        label: 'Create or join a room',
+        size: MButtonSize.sm,
+        variant: MButtonVariant.primary,
+        onPressed: _controller.toggle,
+      ),
+    );
+  }
+}
+
 class _ThreadsShortcut extends ConsumerWidget {
   const _ThreadsShortcut({required this.compact, required this.onPressed});
 
@@ -159,7 +226,7 @@ class _ThreadsShortcut extends ConsumerWidget {
         : 'Threads'
               '${unread == 0 ? '' : ', $unread unread ${unread == 1 ? 'reply' : 'replies'}'}'
               '${unknownUnread ? ', some unread status unavailable' : ''}';
-    return MButton(
+    final button = MButton(
       variant: MButtonVariant.ghost,
       size: MButtonSize.sm,
       style: const MButtonStyleDelta(minHeight: 40),
@@ -189,6 +256,13 @@ class _ThreadsShortcut extends ConsumerWidget {
         ],
       ),
     );
+    return compact
+        ? MTooltip(
+            message: 'Threads',
+            excludeFromSemantics: true,
+            child: button,
+          )
+        : button;
   }
 }
 
@@ -452,6 +526,7 @@ class _RoomListBody extends HookConsumerWidget {
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
               child: MSectionHeader(
                 title: 'Invitations',
+                compactBreakpoint: 0,
                 status: MBadge(child: Text('${visibleInvites.length}')),
               ),
             ),
@@ -518,6 +593,9 @@ class _RoomListToolbar extends StatelessWidget {
         children: <Widget>[
           MSectionHeader(
             title: 'Rooms',
+            // The list pane is narrower than the default breakpoint, which
+            // would push the button onto a row of its own.
+            compactBreakpoint: 0,
             actions: <Widget>[
               MIconButton(
                 icon: MIconData.refresh,

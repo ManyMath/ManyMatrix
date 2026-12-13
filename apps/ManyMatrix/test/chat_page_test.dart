@@ -267,7 +267,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Open thread, 200 replies'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Thread - 200 replies, 1 loaded'), findsOneWidget);
+      expect(find.bySemanticsLabel('200 replies, 1 loaded'), findsOneWidget);
       expect(find.text('Loaded reply'), findsOneWidget);
     },
   );
@@ -909,7 +909,8 @@ void main() {
       await tester.tap(find.bySemanticsLabel(openLabel));
       await tester.pumpAndSettle();
 
-      expect(find.text('Thread - 1 reply'), findsOneWidget);
+      expect(find.bySemanticsLabel('1 reply'), findsOneWidget);
+      expect(find.text('Thread'), findsOneWidget);
       expect(find.text('Thread reply body'), findsOneWidget);
       expect(
         tester
@@ -921,7 +922,7 @@ void main() {
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      expect(find.text('Thread - 1 reply'), findsNothing);
+      expect(find.bySemanticsLabel('1 reply'), findsNothing);
       expect(find.bySemanticsLabel(openLabel), findsOneWidget);
 
       await tester.tap(find.bySemanticsLabel(openLabel));
@@ -929,7 +930,7 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
 
-      expect(find.text('Thread - 1 reply'), findsNothing);
+      expect(find.bySemanticsLabel('1 reply'), findsNothing);
       expect(find.bySemanticsLabel(openLabel), findsOneWidget);
       expect(tester.takeException(), isNull);
     },

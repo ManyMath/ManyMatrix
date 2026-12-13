@@ -71,11 +71,10 @@ class RoomInfoPage extends HookConsumerWidget {
       header: MAppHeader(
         title: name,
         subtitle: 'Room info',
-        leading: MButton(
-          variant: MButtonVariant.ghost,
+        leading: MIconButton(
+          icon: MIconData.chevronLeft,
+          label: 'Back to chat',
           onPressed: () => Navigator.of(context).pop(),
-          semanticLabel: 'Back to chat',
-          child: const Text('Back'),
         ),
         actions: <Widget>[
           MButton(

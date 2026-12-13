@@ -54,7 +54,7 @@ void main() {
       await tester.tap(indexedThread);
       await tester.pumpAndSettle();
 
-      expect(find.text('Thread - 2 replies'), findsOneWidget);
+      expect(find.bySemanticsLabel('2 replies'), findsOneWidget);
       expect(find.text('First answer'), findsOneWidget);
       expect(find.text('Latest answer'), findsOneWidget);
       expect(find.text('Thread reply to alice'), findsOneWidget);
@@ -72,7 +72,7 @@ void main() {
 
       expect(service.sentThreadBodies, <String>['Follow-up']);
       expect(find.text('Follow-up'), findsOneWidget);
-      expect(find.text('Thread - 3 replies'), findsOneWidget);
+      expect(find.bySemanticsLabel('3 replies'), findsOneWidget);
 
       await tester.tap(find.bySemanticsLabel('Close thread'));
       await tester.pumpAndSettle();
@@ -215,7 +215,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.bySemanticsLabel('Back to rooms'), findsOneWidget);
-    expect(find.text('Thread - 2 replies'), findsOneWidget);
+    expect(find.bySemanticsLabel('2 replies'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -235,7 +235,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.bySemanticsLabel('Back to rooms'), findsNothing);
-    expect(find.text('Thread - 2 replies'), findsOneWidget);
+    expect(find.bySemanticsLabel('2 replies'), findsOneWidget);
     expect(find.text('Product'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
