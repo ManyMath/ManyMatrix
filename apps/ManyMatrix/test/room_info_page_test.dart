@@ -322,6 +322,12 @@ void main() {
       );
       await tester.pump();
 
+      expect(
+        tester
+            .widget<MButton>(find.widgetWithText(MButton, 'Leave room'))
+            .variant,
+        MButtonVariant.destructiveOutline,
+      );
       await tester.tap(find.widgetWithText(MButton, 'Leave room'));
       await tester.pump();
       expect(find.text('Leave "Test Room"?'), findsOneWidget);
@@ -557,6 +563,10 @@ void main() {
       // Only one Kick/Ban pair -- for bob, not alice (self).
       expect(find.widgetWithText(MButton, 'Kick'), findsOneWidget);
       expect(find.widgetWithText(MButton, 'Ban'), findsOneWidget);
+      expect(
+        tester.widget<MButton>(find.widgetWithText(MButton, 'Ban')).variant,
+        MButtonVariant.destructiveGhost,
+      );
     });
 
     testWidgets('offers kick and ban only for members the user outranks', (

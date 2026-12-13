@@ -133,52 +133,34 @@ class MessageBubble extends HookConsumerWidget {
             : null);
     final moreActions = <_MessageAction>[
       if (onReply != null && !deleted)
-        _MessageAction(
-          label: 'Reply',
-          icon: MIconData.message,
-          onPressed: onReply!,
-        ),
+        _MessageAction(label: 'Reply', onPressed: onReply!),
       if (onToggleReaction != null && !deleted)
-        _MessageAction(
-          label: 'React',
-          icon: MIconData.plus,
-          onPressed: () => _pickReaction(context),
-        ),
+        _MessageAction(label: 'React', onPressed: () => _pickReaction(context)),
       if (downloadAttachment != null)
         _MessageAction(
           label: 'Download attachment',
-          icon: MIconData.arrowDown,
           onPressed: downloadAttachment,
         ),
-      if (onEdit != null)
-        _MessageAction(label: 'Edit', icon: MIconData.edit, onPressed: onEdit!),
+      if (onEdit != null) _MessageAction(label: 'Edit', onPressed: onEdit!),
       if (onThreadReply != null && !deleted)
-        _MessageAction(
-          label: 'Reply in thread',
-          icon: MIconData.message,
-          onPressed: onThreadReply!,
-        ),
+        _MessageAction(label: 'Reply in thread', onPressed: onThreadReply!),
       if (message.inReplyTo != null)
         _MessageAction(
           label: 'Copy reply link',
-          icon: MIconData.copy,
           onPressed: () => _copyEventLink(context, message.inReplyTo!),
         ),
       if (message.threadRoot != null)
         _MessageAction(
           label: 'Copy thread link',
-          icon: MIconData.copy,
           onPressed: () => _copyEventLink(context, message.threadRoot!),
         ),
       _MessageAction(
         label: 'Copy message link',
-        icon: MIconData.copy,
         onPressed: () => _copyEventLink(context, message.eventId),
       ),
       if (isMine && !deleted)
         _MessageAction(
           label: 'Delete message',
-          icon: MIconData.trash,
           destructive: true,
           onPressed: () => _confirmDelete(context, ref),
         ),
@@ -736,13 +718,11 @@ class _ReactionCountChip extends StatelessWidget {
 class _MessageAction {
   const _MessageAction({
     required this.label,
-    required this.icon,
     required this.onPressed,
     this.destructive = false,
   });
 
   final String label;
-  final MIconData icon;
   final VoidCallback onPressed;
   final bool destructive;
 }
@@ -785,21 +765,16 @@ class _MessageMoreButtonState extends State<_MessageMoreButton> {
                 padding: const EdgeInsets.symmetric(vertical: 2),
                 child: MButton(
                   variant: action.destructive
-                      ? MButtonVariant.destructive
+                      ? MButtonVariant.destructiveGhost
                       : MButtonVariant.ghost,
                   size: MButtonSize.sm,
                   onPressed: () {
                     close();
                     action.onPressed();
                   },
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      // The icon's own name would be read before the label.
-                      ExcludeSemantics(child: MIcon(action.icon, size: 16)),
-                      const SizedBox(width: 8),
-                      Flexible(child: Text(action.label)),
-                    ],
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(action.label),
                   ),
                 ),
               ),

@@ -78,7 +78,7 @@ class RoomInfoPage extends HookConsumerWidget {
         ),
         actions: <Widget>[
           MButton(
-            variant: MButtonVariant.destructive,
+            variant: MButtonVariant.destructiveOutline,
             size: MButtonSize.sm,
             onPressed: leaving.value ? null : leaveRoom,
             child: Text(leaving.value ? 'Leaving...' : 'Leave room'),
@@ -652,7 +652,7 @@ class _MemberTile extends ConsumerWidget {
           if (canKick && canBan) const SizedBox(width: 4),
           if (canBan)
             MButton(
-              variant: MButtonVariant.destructive,
+              variant: MButtonVariant.destructiveGhost,
               onPressed: () => _confirmModeration(
                 context,
                 ref,

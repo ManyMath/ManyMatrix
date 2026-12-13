@@ -714,6 +714,10 @@ void main() {
         ),
       );
       await tester.pump();
+      expect(
+        tester.widget<MButton>(find.widgetWithText(MButton, 'Decline')).variant,
+        MButtonVariant.destructiveOutline,
+      );
       await tester.tap(find.widgetWithText(MButton, 'Decline'));
       await tester.pump();
       await tester.pump();
@@ -855,6 +859,17 @@ void main() {
       expect(find.text('Bob Builder: Older update'), findsOneWidget);
       expect(find.text('@1'), findsOneWidget);
       expect(find.text('3'), findsOneWidget);
+      // The row's name is its label alone: the avatar letter and badges
+      // do not join it.
+      expect(
+        find.bySemanticsLabel(
+          RegExp(
+            r'^Open room Beta room, 3 unread messages, 1 mention, '
+            r'You: Latest update, [^,]+$',
+          ),
+        ),
+        findsOneWidget,
+      );
 
       await _enterField(tester, find.byType(MTextField).first, 'Builder');
       expect(find.text('Alpha room'), findsOneWidget);
@@ -1019,6 +1034,26 @@ void main() {
       await _pumpToRooms(tester, service);
 
       expect(find.text('Choose a conversation'), findsOneWidget);
+      // The header's text buttons are words only.
+      final header = find.byType(MAppHeader);
+      expect(
+        find.descendant(of: header, matching: find.text('@alice:example.org')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: header, matching: find.text('Threads')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.ancestor(
+            of: find.descendant(of: header, matching: find.text('Threads')),
+            matching: find.byType(MButton),
+          ),
+          matching: find.byType(MIcon),
+        ),
+        findsNothing,
+      );
       await tester.tap(find.text('Desktop room'));
       await tester.pumpAndSettle();
 

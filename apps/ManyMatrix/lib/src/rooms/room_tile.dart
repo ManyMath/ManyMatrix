@@ -62,9 +62,7 @@ class RoomTile extends StatelessWidget {
         ),
       ),
       child: MListTile(
-        leading: ExcludeSemantics(
-          child: MAvatar(size: 40, fallback: Text(_initial)),
-        ),
+        leading: MAvatar(size: 40, fallback: Text(_initial)),
         title: Row(
           children: <Widget>[
             Expanded(

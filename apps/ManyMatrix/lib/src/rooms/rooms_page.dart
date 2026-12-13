@@ -169,7 +169,10 @@ class _AddRoomMenuButtonState extends State<_AddRoomMenuButton> {
             close();
             onPressed();
           },
-          child: Align(alignment: Alignment.centerLeft, child: Text(label)),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(label),
+          ),
         ),
       );
     }
@@ -235,11 +238,11 @@ class _ThreadsShortcut extends ConsumerWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          const MIcon(MIconData.message, size: 18),
-          if (!compact) ...<Widget>[
-            const SizedBox(width: 7),
+          // A word on wide windows, the glyph on phones.
+          if (compact)
+            const MIcon(MIconData.message, size: 18)
+          else
             const Text('Threads'),
-          ],
           if (unread > 0) ...<Widget>[
             const SizedBox(width: 6),
             MBadge(child: Text(unread > 99 ? '99+' : '$unread')),
@@ -842,7 +845,7 @@ class _InviteDetailsDialog extends StatelessWidget {
           child: const Text('Cancel'),
         ),
         MButton(
-          variant: MButtonVariant.destructive,
+          variant: MButtonVariant.destructiveOutline,
           onPressed: busy ? null : onDecline,
           child: const Text('Decline'),
         ),

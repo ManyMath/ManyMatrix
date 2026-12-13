@@ -476,6 +476,22 @@ void main() {
     await _openMessageActions(tester);
     await tester.ensureVisible(find.text('Delete message'));
     await tester.pump();
+    // A quiet red action in the menu; the dialog's confirm button is the
+    // filled one.
+    expect(
+      tester
+          .widget<MButton>(find.widgetWithText(MButton, 'Delete message'))
+          .variant,
+      MButtonVariant.destructiveGhost,
+    );
+    // Menu items are words only.
+    expect(
+      find.descendant(
+        of: find.widgetWithText(MButton, 'Delete message'),
+        matching: find.byType(MIcon),
+      ),
+      findsNothing,
+    );
     await tester.tap(find.text('Delete message'));
     await tester.pump();
     await tester.tap(find.widgetWithText(MButton, 'Delete'));

@@ -235,9 +235,7 @@ class _ThreadTile extends ConsumerWidget {
     final roomInitial = _initial(thread.roomName);
 
     return MListTile(
-      leading: ExcludeSemantics(
-        child: MAvatar(size: 40, fallback: Text(roomInitial)),
-      ),
+      leading: MAvatar(size: 40, fallback: Text(roomInitial)),
       title: Row(
         children: <Widget>[
           Expanded(
@@ -284,12 +282,10 @@ class _ThreadTile extends ConsumerWidget {
           ],
         ),
       ),
-      trailing: ExcludeSemantics(
-        child: Text(
-          formatRoomListTimestamp(thread.lastActivityTimestamp),
-          style: theme.typography.caption.copyWith(
-            color: unread ? theme.colors.primary : theme.colors.mutedForeground,
-          ),
+      trailing: Text(
+        formatRoomListTimestamp(thread.lastActivityTimestamp),
+        style: theme.typography.caption.copyWith(
+          color: unread ? theme.colors.primary : theme.colors.mutedForeground,
         ),
       ),
       onTap: onTap,
