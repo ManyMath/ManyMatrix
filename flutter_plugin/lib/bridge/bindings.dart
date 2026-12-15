@@ -286,6 +286,40 @@ class ManyMatrixBindings {
       FfiResult Function(ffi.Pointer<ManyMatrixClient>, ffi.Pointer<ffi.Char>,
           ffi.Pointer<ffi.Char>)>();
 
+  /// Create an account and sign in to it. `registration_token` may be null or
+  /// empty when the homeserver does not ask for one.
+  ///
+  /// Returns a JSON-serialized `StoredSession` string in `FfiResult.data`.
+  ///
+  /// # Safety
+  /// `handle` must be a valid ManyMatrixClient pointer. `username` and `password`
+  /// must be valid, NUL-terminated UTF-8 strings; `registration_token` must be
+  /// either null or such a string.
+  FfiResult manymatrix_register(
+    ffi.Pointer<ManyMatrixClient> handle,
+    ffi.Pointer<ffi.Char> username,
+    ffi.Pointer<ffi.Char> password,
+    ffi.Pointer<ffi.Char> registration_token,
+  ) {
+    return _manymatrix_register(
+      handle,
+      username,
+      password,
+      registration_token,
+    );
+  }
+
+  late final _manymatrix_registerPtr = _lookup<
+      ffi.NativeFunction<
+          FfiResult Function(
+              ffi.Pointer<ManyMatrixClient>,
+              ffi.Pointer<ffi.Char>,
+              ffi.Pointer<ffi.Char>,
+              ffi.Pointer<ffi.Char>)>>('manymatrix_register');
+  late final _manymatrix_register = _manymatrix_registerPtr.asFunction<
+      FfiResult Function(ffi.Pointer<ManyMatrixClient>, ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Char>, ffi.Pointer<ffi.Char>)>();
+
   /// Login with username and password, reusing an existing Matrix device.
   ///
   /// Passing the device ID of a previous session for the same user keeps the
@@ -327,40 +361,6 @@ class ManyMatrixBindings {
               ffi.Pointer<ffi.Char>,
               ffi.Pointer<ffi.Char>,
               ffi.Pointer<ffi.Char>)>();
-
-  /// Create an account and sign in to it. `registration_token` may be null or
-  /// empty when the homeserver does not ask for one.
-  ///
-  /// Returns a JSON-serialized `StoredSession` string in `FfiResult.data`.
-  ///
-  /// # Safety
-  /// `handle` must be a valid ManyMatrixClient pointer. `username` and `password`
-  /// must be valid, NUL-terminated UTF-8 strings; `registration_token` must be
-  /// either null or such a string.
-  FfiResult manymatrix_register(
-    ffi.Pointer<ManyMatrixClient> handle,
-    ffi.Pointer<ffi.Char> username,
-    ffi.Pointer<ffi.Char> password,
-    ffi.Pointer<ffi.Char> registration_token,
-  ) {
-    return _manymatrix_register(
-      handle,
-      username,
-      password,
-      registration_token,
-    );
-  }
-
-  late final _manymatrix_registerPtr = _lookup<
-      ffi.NativeFunction<
-          FfiResult Function(
-              ffi.Pointer<ManyMatrixClient>,
-              ffi.Pointer<ffi.Char>,
-              ffi.Pointer<ffi.Char>,
-              ffi.Pointer<ffi.Char>)>>('manymatrix_register');
-  late final _manymatrix_register = _manymatrix_registerPtr.asFunction<
-      FfiResult Function(ffi.Pointer<ManyMatrixClient>, ffi.Pointer<ffi.Char>,
-          ffi.Pointer<ffi.Char>, ffi.Pointer<ffi.Char>)>();
 
   /// Restore a previously saved session from JSON.
   ///
@@ -688,6 +688,48 @@ class ManyMatrixBindings {
       'manymatrix_whoami');
   late final _manymatrix_whoami = _manymatrix_whoamiPtr
       .asFunction<FfiResult Function(ffi.Pointer<ManyMatrixClient>)>();
+
+  /// Get the signed-in user's display name, or null data when none is set.
+  ///
+  /// # Safety
+  /// `handle` must be a valid ManyMatrixClient pointer.
+  FfiResult manymatrix_own_display_name(
+    ffi.Pointer<ManyMatrixClient> handle,
+  ) {
+    return _manymatrix_own_display_name(
+      handle,
+    );
+  }
+
+  late final _manymatrix_own_display_namePtr = _lookup<
+          ffi
+          .NativeFunction<FfiResult Function(ffi.Pointer<ManyMatrixClient>)>>(
+      'manymatrix_own_display_name');
+  late final _manymatrix_own_display_name = _manymatrix_own_display_namePtr
+      .asFunction<FfiResult Function(ffi.Pointer<ManyMatrixClient>)>();
+
+  /// Set the signed-in user's display name; an empty name removes it.
+  ///
+  /// # Safety
+  /// `handle` must be a valid ManyMatrixClient pointer.
+  FfiResult manymatrix_set_own_display_name(
+    ffi.Pointer<ManyMatrixClient> handle,
+    ffi.Pointer<ffi.Char> name,
+  ) {
+    return _manymatrix_set_own_display_name(
+      handle,
+      name,
+    );
+  }
+
+  late final _manymatrix_set_own_display_namePtr = _lookup<
+      ffi.NativeFunction<
+          FfiResult Function(ffi.Pointer<ManyMatrixClient>,
+              ffi.Pointer<ffi.Char>)>>('manymatrix_set_own_display_name');
+  late final _manymatrix_set_own_display_name =
+      _manymatrix_set_own_display_namePtr.asFunction<
+          FfiResult Function(
+              ffi.Pointer<ManyMatrixClient>, ffi.Pointer<ffi.Char>)>();
 
   /// Check whether a room has encryption enabled.
   ///
@@ -1031,6 +1073,52 @@ class ManyMatrixBindings {
   late final _manymatrix_wait_for_backup_upload =
       _manymatrix_wait_for_backup_uploadPtr
           .asFunction<FfiResult Function(ffi.Pointer<ManyMatrixClient>)>();
+
+  /// Back up the account's message keys and return the recovery key in
+  /// `FfiResult.data`. Sets up cross-signing first when the account has none.
+  /// `password` may be null; a homeserver that asks for it then fails with
+  /// details `{"reason": "password_required"}`.
+  ///
+  /// # Safety
+  /// `handle` must be a valid ManyMatrixClient pointer.
+  FfiResult manymatrix_set_up_key_backup(
+    ffi.Pointer<ManyMatrixClient> handle,
+    ffi.Pointer<ffi.Char> password,
+  ) {
+    return _manymatrix_set_up_key_backup(
+      handle,
+      password,
+    );
+  }
+
+  late final _manymatrix_set_up_key_backupPtr = _lookup<
+      ffi.NativeFunction<
+          FfiResult Function(ffi.Pointer<ManyMatrixClient>,
+              ffi.Pointer<ffi.Char>)>>('manymatrix_set_up_key_backup');
+  late final _manymatrix_set_up_key_backup =
+      _manymatrix_set_up_key_backupPtr.asFunction<
+          FfiResult Function(
+              ffi.Pointer<ManyMatrixClient>, ffi.Pointer<ffi.Char>)>();
+
+  /// The account's backup and cross-signing state and its sessions, as a
+  /// JSON `SecurityOverview` in `FfiResult.data`.
+  ///
+  /// # Safety
+  /// `handle` must be a valid ManyMatrixClient pointer.
+  FfiResult manymatrix_security_overview(
+    ffi.Pointer<ManyMatrixClient> handle,
+  ) {
+    return _manymatrix_security_overview(
+      handle,
+    );
+  }
+
+  late final _manymatrix_security_overviewPtr = _lookup<
+          ffi
+          .NativeFunction<FfiResult Function(ffi.Pointer<ManyMatrixClient>)>>(
+      'manymatrix_security_overview');
+  late final _manymatrix_security_overview = _manymatrix_security_overviewPtr
+      .asFunction<FfiResult Function(ffi.Pointer<ManyMatrixClient>)>();
 
   /// Upload a file as an attachment to a room.
   ///
@@ -2014,29 +2102,6 @@ class ManyMatrixBindings {
       FfiResult Function(
           ffi.Pointer<ManyMatrixClient>, ffi.Pointer<ffi.Char>)>();
 
-  /// Get the profiles of everyone in a room's member list as a JSON array.
-  ///
-  /// # Safety
-  /// `handle` must be a valid ManyMatrixClient pointer.
-  FfiResult manymatrix_room_member_profiles(
-    ffi.Pointer<ManyMatrixClient> handle,
-    ffi.Pointer<ffi.Char> room_id,
-  ) {
-    return _manymatrix_room_member_profiles(
-      handle,
-      room_id,
-    );
-  }
-
-  late final _manymatrix_room_member_profilesPtr = _lookup<
-      ffi.NativeFunction<
-          FfiResult Function(ffi.Pointer<ManyMatrixClient>,
-              ffi.Pointer<ffi.Char>)>>('manymatrix_room_member_profiles');
-  late final _manymatrix_room_member_profiles =
-      _manymatrix_room_member_profilesPtr.asFunction<
-          FfiResult Function(
-              ffi.Pointer<ManyMatrixClient>, ffi.Pointer<ffi.Char>)>();
-
   /// Set a room's name; an empty name removes it.
   ///
   /// # Safety
@@ -2091,45 +2156,27 @@ class ManyMatrixBindings {
           FfiResult Function(ffi.Pointer<ManyMatrixClient>,
               ffi.Pointer<ffi.Char>, ffi.Pointer<ffi.Char>)>();
 
-  /// Get the signed-in user's display name, or null data when none is set.
+  /// Get the profiles of everyone in a room's member list as a JSON array of
+  /// RoomMemberProfile objects.
   ///
   /// # Safety
   /// `handle` must be a valid ManyMatrixClient pointer.
-  FfiResult manymatrix_own_display_name(
+  FfiResult manymatrix_room_member_profiles(
     ffi.Pointer<ManyMatrixClient> handle,
+    ffi.Pointer<ffi.Char> room_id,
   ) {
-    return _manymatrix_own_display_name(
+    return _manymatrix_room_member_profiles(
       handle,
+      room_id,
     );
   }
 
-  late final _manymatrix_own_display_namePtr = _lookup<
-          ffi
-          .NativeFunction<FfiResult Function(ffi.Pointer<ManyMatrixClient>)>>(
-      'manymatrix_own_display_name');
-  late final _manymatrix_own_display_name = _manymatrix_own_display_namePtr
-      .asFunction<FfiResult Function(ffi.Pointer<ManyMatrixClient>)>();
-
-  /// Set the signed-in user's display name; an empty name removes it.
-  ///
-  /// # Safety
-  /// `handle` must be a valid ManyMatrixClient pointer.
-  FfiResult manymatrix_set_own_display_name(
-    ffi.Pointer<ManyMatrixClient> handle,
-    ffi.Pointer<ffi.Char> name,
-  ) {
-    return _manymatrix_set_own_display_name(
-      handle,
-      name,
-    );
-  }
-
-  late final _manymatrix_set_own_display_namePtr = _lookup<
+  late final _manymatrix_room_member_profilesPtr = _lookup<
       ffi.NativeFunction<
           FfiResult Function(ffi.Pointer<ManyMatrixClient>,
-              ffi.Pointer<ffi.Char>)>>('manymatrix_set_own_display_name');
-  late final _manymatrix_set_own_display_name =
-      _manymatrix_set_own_display_namePtr.asFunction<
+              ffi.Pointer<ffi.Char>)>>('manymatrix_room_member_profiles');
+  late final _manymatrix_room_member_profiles =
+      _manymatrix_room_member_profilesPtr.asFunction<
           FfiResult Function(
               ffi.Pointer<ManyMatrixClient>, ffi.Pointer<ffi.Char>)>();
 

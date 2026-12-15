@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:manymatrix/manymatrix.dart';
 import 'package:manyui/manyui.dart';
 import 'package:manyui_hooks/manyui_hooks.dart';
 
@@ -11,6 +12,8 @@ import '../matrix/bridge_service.dart';
 import '../matrix/auth.dart';
 import '../matrix/providers.dart';
 import '../matrix/matrix_display.dart';
+import '../security/backup.dart';
+import '../security/security_page.dart';
 
 /// Opens the saved-accounts switcher dialog.
 Future<void> showAccountsDialog(BuildContext context) {
@@ -123,6 +126,52 @@ class _DisplayNameEditor extends HookConsumerWidget {
   }
 }
 
+/// Whether messages are backed up, with the way to the security page.
+class _SecuritySection extends ConsumerWidget {
+  const _SecuritySection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = MTheme.of(context);
+    final overview = ref.watch(securityOverviewProvider);
+    final String status = switch (overview) {
+      AsyncData(value: SecurityOverview(keyBackup: 'on')) => 'Backup is on.',
+      AsyncData(value: SecurityOverview(keyBackup: 'available')) =>
+        'This session is not using your backup yet.',
+      AsyncData(value: SecurityOverview()) => 'Backup is off.',
+      AsyncError() => 'Could not check backup.',
+      _ => 'Checking backup.',
+    };
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        const MSectionHeader(title: 'Security'),
+        const SizedBox(height: 8),
+        Text(
+          status,
+          style: theme.typography.bodySmall.copyWith(
+            color: theme.colors.mutedForeground,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: MButton(
+            size: MButtonSize.sm,
+            variant: MButtonVariant.outline,
+            onPressed: () async {
+              await openSecurityPage(context);
+              ref.invalidate(securityOverviewProvider);
+            },
+            child: const Text('Message backup'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _AccountsDialogContent extends ConsumerWidget {
   const _AccountsDialogContent();
 
@@ -136,6 +185,9 @@ class _AccountsDialogContent extends ConsumerWidget {
     final canEditProfile =
         auth is AuthAuthenticated &&
         ref.watch(matrixServiceProvider) is ProfileService;
+    final canSeeSecurity =
+        auth is AuthAuthenticated &&
+        ref.watch(matrixServiceProvider) is SecurityService;
 
     return MDialogContent(
       title: 'Accounts',
@@ -147,6 +199,12 @@ class _AccountsDialogContent extends ConsumerWidget {
           if (canEditProfile) ...<Widget>[
             const _DisplayNameSection(),
             const SizedBox(height: 16),
+          ],
+          if (canSeeSecurity) ...<Widget>[
+            const _SecuritySection(),
+            const SizedBox(height: 16),
+          ],
+          if (canEditProfile) ...<Widget>[
             const MSectionHeader(title: 'Saved accounts'),
             const SizedBox(height: 8),
           ],

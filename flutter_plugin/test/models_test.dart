@@ -487,4 +487,44 @@ void main() {
       expect(restored.endToken, 'tok');
     });
   });
+
+  group('SecurityOverview', () {
+    test('reads backup, cross-signing and sessions', () {
+      final overview = SecurityOverview.fromJson({
+        'key_backup': 'available',
+        'cross_signing': 'elsewhere',
+        'this_session_verified': false,
+        'sessions': [
+          {
+            'device_id': 'HERE',
+            'display_name': 'ManyMatrix',
+            'is_current': true,
+            'verified': false,
+            'can_verify': true,
+            'last_seen_ts': 1700000000000,
+          },
+          {
+            'device_id': 'PHONE',
+            'display_name': null,
+            'is_current': false,
+            'verified': true,
+            'can_verify': true,
+            'last_seen_ts': null,
+          },
+        ],
+      });
+      expect(overview.keyBackup, 'available');
+      expect(overview.crossSigning, 'elsewhere');
+      expect(overview.thisSessionVerified, isFalse);
+      expect(overview.sessions.map((s) => s.deviceId), ['HERE', 'PHONE']);
+      expect(overview.sessions.first.isCurrent, isTrue);
+      expect(overview.sessions.first.lastSeenTs, 1700000000000);
+      expect(overview.sessions.last.displayName, isNull);
+      expect(overview.sessions.last.verified, isTrue);
+      expect(
+        SecurityOverview.fromJson(overview.toJson()).sessions.last.deviceId,
+        'PHONE',
+      );
+    });
+  });
 }

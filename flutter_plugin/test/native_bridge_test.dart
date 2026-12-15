@@ -145,6 +145,16 @@ void main() {
     );
   });
 
+  test('ManyMatrixBridge exposes key backup', () {
+    void accepts<T>(Future<T> Function(ManyMatrixBridge) call) {
+      expect(call, isA<Future<T> Function(ManyMatrixBridge)>());
+    }
+
+    accepts<String>((bridge) => bridge.setUpKeyBackup());
+    accepts<String>((bridge) => bridge.setUpKeyBackup(password: 'secret'));
+    accepts<SecurityOverview>((bridge) => bridge.securityOverview());
+  });
+
   test('ManyMatrixBridge exposes own display name API', () {
     void acceptsNameRead(Future<String?> Function(ManyMatrixBridge) read) {
       expect(read, isA<Future<String?> Function(ManyMatrixBridge)>());

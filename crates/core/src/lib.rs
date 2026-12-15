@@ -10,10 +10,10 @@ pub use client::SyncHealth;
 pub use error::Error;
 pub use session::StoredSession;
 pub use types::{
-    CreateRoomOptions, CustomEvent, LastMessage, MembershipChange, MessageEvent, PaginatedMessages,
-    PaginatedThreadMessages, ReactionEvent, ReceiptEvent, RoomDetails, RoomInvite,
-    RoomMemberProfile, RoomSummary, RoomVisibility, SasEmoji, SasEmojis, ServerCapabilities,
-    ThreadSummary,
+    CreateRoomOptions, CustomEvent, LastMessage, MembershipChange, MessageEvent, OwnSession,
+    PaginatedMessages, PaginatedThreadMessages, ReactionEvent, ReceiptEvent, RoomDetails,
+    RoomInvite, RoomMemberProfile, RoomSummary, RoomVisibility, SasEmoji, SasEmojis,
+    SecurityOverview, ServerCapabilities, ThreadSummary,
 };
 
 pub use matrix_sdk;

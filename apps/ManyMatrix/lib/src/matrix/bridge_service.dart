@@ -246,6 +246,26 @@ abstract interface class ProfileService {
   Future<void> setOwnDisplayName(String name);
 }
 
+/// Optional message backup for the signed-in account.
+abstract interface class SecurityService {
+  /// Whether messages are backed up, and the account's sessions.
+  Future<SecurityOverview> securityOverview();
+
+  /// Starts a backup and returns its recovery key. Throws an error that
+  /// [isPasswordRequiredError] recognises when the homeserver wants the
+  /// account password first.
+  Future<String> setUpKeyBackup({String? password});
+
+  /// Joins the account's backup with its recovery key.
+  Future<void> restoreKeyBackup(String recoveryKey);
+}
+
+/// Whether setting up a backup stopped because the homeserver wants the
+/// account password.
+bool isPasswordRequiredError(Object error) =>
+    error is ManyMatrixException &&
+    error.details['reason'] == 'password_required';
+
 /// Optional room settings edits.
 abstract interface class RoomSettingsService {
   Future<void> setRoomName(String roomId, String name);
@@ -562,6 +582,7 @@ class BridgeMatrixService
         RoomSettingsService,
         ProfileService,
         RegistrationService,
+        SecurityService,
         SyncHealthService,
         EngineStartupService,
         ReactionMatrixService,
@@ -1231,6 +1252,18 @@ class BridgeMatrixService
 
   @override
   Future<String?> ownDisplayName() => _requireClient.ownDisplayName();
+
+  @override
+  Future<SecurityOverview> securityOverview() =>
+      _requireClient.securityOverview();
+
+  @override
+  Future<String> setUpKeyBackup({String? password}) =>
+      _requireClient.setUpKeyBackup(password: password);
+
+  @override
+  Future<void> restoreKeyBackup(String recoveryKey) =>
+      _requireClient.restoreKeyBackup(recoveryKey);
 
   @override
   Future<void> setOwnDisplayName(String name) =>

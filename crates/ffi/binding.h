@@ -556,6 +556,28 @@ struct FfiResult manymatrix_restore_key_backup(struct ManyMatrixClient *handle,
  struct FfiResult manymatrix_wait_for_backup_upload(struct ManyMatrixClient *handle);
 
 /**
+ * Back up the account's message keys and return the recovery key in
+ * `FfiResult.data`. Sets up cross-signing first when the account has none.
+ * `password` may be null; a homeserver that asks for it then fails with
+ * details `{"reason": "password_required"}`.
+ *
+ * # Safety
+ * `handle` must be a valid ManyMatrixClient pointer.
+ */
+
+struct FfiResult manymatrix_set_up_key_backup(struct ManyMatrixClient *handle,
+                                              const char *password);
+
+/**
+ * The account's backup and cross-signing state and its sessions, as a
+ * JSON `SecurityOverview` in `FfiResult.data`.
+ *
+ * # Safety
+ * `handle` must be a valid ManyMatrixClient pointer.
+ */
+ struct FfiResult manymatrix_security_overview(struct ManyMatrixClient *handle);
+
+/**
  * Upload a file as an attachment to a room.
  *
  * Returns the event ID string in `FfiResult.data`.

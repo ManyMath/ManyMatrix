@@ -312,6 +312,38 @@ pub struct SasEmojis {
     pub emojis: Vec<SasEmoji>,
 }
 
+/// One of the signed-in account's sessions (Matrix devices).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct OwnSession {
+    pub device_id: String,
+    pub display_name: Option<String>,
+    /// The session this client is signed in as.
+    pub is_current: bool,
+    /// Whether the account vouches for this session: it is signed by the
+    /// account's cross-signing identity, which this session trusts.
+    pub verified: bool,
+    /// Whether the session published encryption keys, which emoji
+    /// verification needs.
+    pub can_verify: bool,
+    pub last_seen_ts: Option<u64>,
+}
+
+/// What the account has set up to keep encrypted messages readable.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SecurityOverview {
+    /// `on` when this session backs up its message keys, `available` when
+    /// the account has a backup this session has not joined yet (it needs
+    /// the recovery key), or `off`.
+    pub key_backup: String,
+    /// `ready` when this session holds the account's cross-signing keys,
+    /// `elsewhere` when the account has them but this session does not, or
+    /// `missing` when the account has none.
+    pub cross_signing: String,
+    pub this_session_verified: bool,
+    /// The current session first, then the rest by when they were last seen.
+    pub sessions: Vec<OwnSession>,
+}
+
 /// A received read receipt event.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ReceiptEvent {

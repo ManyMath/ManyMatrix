@@ -31,6 +31,7 @@ use matrix_sdk::ruma::api::client::state::get_state_event_for_key::v3::Request a
 use matrix_sdk::ruma::api::client::sync::sync_events::v3::{
     Filter as SyncFilter, Request as ThreadUnreadSyncRequest,
 };
+use matrix_sdk::ruma::api::client::uiaa;
 use matrix_sdk::ruma::api::{FeatureFlag, MatrixVersion, SupportedVersions};
 use matrix_sdk::ruma::events::reaction::ReactionEventContent;
 use matrix_sdk::ruma::events::receipt::{ReceiptEventContent, ReceiptThread};
@@ -62,10 +63,10 @@ use tracing::{info, warn};
 
 use crate::session::StoredSession;
 use crate::types::{
-    CreateRoomOptions, CustomEvent, LastMessage, MembershipChange, MessageEvent, PaginatedMessages,
-    PaginatedThreadMessages, ReactionEvent, ReceiptEvent, RoomDetails, RoomInvite,
-    RoomMemberProfile, RoomSummary, RoomVisibility, SasEmoji, SasEmojis, ServerCapabilities,
-    ThreadSummary,
+    CreateRoomOptions, CustomEvent, LastMessage, MembershipChange, MessageEvent, OwnSession,
+    PaginatedMessages, PaginatedThreadMessages, ReactionEvent, ReceiptEvent, RoomDetails,
+    RoomInvite, RoomMemberProfile, RoomSummary, RoomVisibility, SasEmoji, SasEmojis,
+    SecurityOverview, ServerCapabilities, ThreadSummary,
 };
 use crate::Error;
 
@@ -2460,6 +2461,151 @@ impl ManyMatrixClient {
             .await
             .map_err(|e| Error::Other(format!("restore key backup failed: {e}")))?;
         Ok(())
+    }
+
+    /// Set up the account's cross-signing identity if it has none.
+    ///
+    /// Homeservers may ask for the account password before accepting the
+    /// keys. Without `password` that ends in [`Error::PasswordRequired`];
+    /// call again with it.
+    pub async fn set_up_cross_signing(&self, password: Option<&str>) -> Result<(), Error> {
+        let encryption = self.client.encryption();
+        let error = match encryption.bootstrap_cross_signing_if_needed(None).await {
+            Ok(()) => return Ok(()),
+            Err(error) => error,
+        };
+        let Some(info) = error.as_uiaa_response() else {
+            return Err(error.into());
+        };
+        let Some(password) = password else {
+            return Err(Error::PasswordRequired);
+        };
+        let user_id = self
+            .client
+            .user_id()
+            .ok_or_else(|| Error::Other("not logged in".into()))?;
+        let mut auth = uiaa::Password::new(
+            uiaa::UserIdentifier::UserIdOrLocalpart(user_id.to_string()),
+            password.to_owned(),
+        );
+        auth.session = info.session.clone();
+        encryption
+            .bootstrap_cross_signing_if_needed(Some(uiaa::AuthData::Password(auth)))
+            .await
+            .map_err(|error| {
+                if error.as_uiaa_response().is_some() {
+                    Error::Other("The homeserver did not accept the password.".into())
+                } else {
+                    error.into()
+                }
+            })
+    }
+
+    /// Back up this account's message keys on the homeserver and return the
+    /// recovery key that unlocks the backup. The key is shown once; it is
+    /// the only way to read the backup from a new session.
+    ///
+    /// Sets up cross-signing first when the account has none, so the backup
+    /// also carries it and a restored session is verified. See
+    /// [`Self::set_up_cross_signing`] for `password`.
+    pub async fn set_up_key_backup(&self, password: Option<&str>) -> Result<String, Error> {
+        self.set_up_cross_signing(password).await?;
+        let encryption = self.client.encryption();
+        if !encryption.backups().are_enabled().await
+            && encryption
+                .backups()
+                .fetch_exists_on_server()
+                .await
+                .map_err(|e| Error::Other(format!("checking for a backup failed: {e}")))?
+        {
+            return Err(Error::Other(
+                "This account already has a backup. Restore it with its recovery key.".into(),
+            ));
+        }
+        encryption
+            .recovery()
+            .enable()
+            .wait_for_backups_to_upload()
+            .await
+            .map_err(|e| Error::Other(format!("setting up the backup failed: {e}")))
+    }
+
+    /// Whether messages are backed up, whether the account can verify
+    /// sessions, and the account's sessions with whether each is verified.
+    pub async fn security_overview(&self) -> Result<SecurityOverview, Error> {
+        let user_id = self
+            .client
+            .user_id()
+            .ok_or_else(|| Error::Other("not logged in".into()))?
+            .to_owned();
+        let encryption = self.client.encryption();
+
+        let key_backup = if encryption.backups().are_enabled().await {
+            "on"
+        } else if encryption
+            .backups()
+            .fetch_exists_on_server()
+            .await
+            .map_err(|e| Error::Other(format!("checking for a backup failed: {e}")))?
+        {
+            "available"
+        } else {
+            "off"
+        };
+
+        // A fresh key query, so signatures this or another session uploaded
+        // since the last sync count, and so is an identity made elsewhere.
+        let identity = encryption.request_user_identity(&user_id).await?;
+        let has_keys = encryption
+            .cross_signing_status()
+            .await
+            .is_some_and(|status| status.is_complete());
+        let cross_signing = if has_keys {
+            "ready"
+        } else if identity.is_some() {
+            "elsewhere"
+        } else {
+            "missing"
+        };
+
+        let current_device = self.client.device_id().map(|id| id.to_owned());
+        let listed = self.client.devices().await?.devices;
+        let crypto_devices = encryption.get_user_devices(&user_id).await?;
+        let mut sessions: Vec<OwnSession> = listed
+            .into_iter()
+            .map(|device| {
+                let crypto = crypto_devices.get(&device.device_id);
+                let is_current = current_device.as_deref() == Some(device.device_id.as_ref());
+                OwnSession {
+                    device_id: device.device_id.to_string(),
+                    display_name: device.display_name.filter(|name| !name.trim().is_empty()),
+                    is_current,
+                    // Signed by the account's cross-signing identity. A plain
+                    // `is_verified` counts this session as trusted by itself.
+                    verified: crypto
+                        .as_ref()
+                        .is_some_and(|crypto| crypto.is_verified_with_cross_signing()),
+                    can_verify: crypto.is_some(),
+                    last_seen_ts: device.last_seen_ts.map(|ts| u64::from(ts.0)),
+                }
+            })
+            .collect();
+        sessions.sort_by(|a, b| {
+            b.is_current
+                .cmp(&a.is_current)
+                .then(b.last_seen_ts.cmp(&a.last_seen_ts))
+                .then(a.device_id.cmp(&b.device_id))
+        });
+        let this_session_verified = sessions
+            .iter()
+            .any(|session| session.is_current && session.verified);
+
+        Ok(SecurityOverview {
+            key_backup: key_backup.to_owned(),
+            cross_signing: cross_signing.to_owned(),
+            this_session_verified,
+            sessions,
+        })
     }
 
     /// Returns the current user's Matrix ID (e.g. `@alice:example.com`), or `None` if not logged in.

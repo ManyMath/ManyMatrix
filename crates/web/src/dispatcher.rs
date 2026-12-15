@@ -289,6 +289,12 @@ struct RoomIdArgs {
 }
 
 #[derive(Deserialize)]
+struct SetUpKeyBackupArgs {
+    #[serde(default)]
+    password: Option<String>,
+}
+
+#[derive(Deserialize)]
 struct DisplayNameArgs {
     display_name: String,
 }
@@ -1091,6 +1097,20 @@ pub async fn dispatch(method: &str, args_json: &str) -> Result<serde_json::Value
             let client = get_client()?;
             client.wait_for_backup_upload().await.map_err(sdk_err)?;
             Ok(serde_json::json!({}))
+        }
+        "e2ee.set_up_key_backup" => {
+            let args: SetUpKeyBackupArgs = serde_json::from_str(args_json).map_err(serde_err)?;
+            let client = get_client()?;
+            let recovery_key = client
+                .set_up_key_backup(args.password.as_deref())
+                .await
+                .map_err(sdk_err)?;
+            Ok(serde_json::json!({"recovery_key": recovery_key}))
+        }
+        "e2ee.security_overview" => {
+            let client = get_client()?;
+            let overview = client.security_overview().await.map_err(sdk_err)?;
+            serde_json::to_value(&overview).map_err(serde_err)
         }
         "events.subscribe" => {
             let client = get_client()?;

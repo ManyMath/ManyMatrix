@@ -1710,6 +1710,23 @@ class ManyMatrixBridge {
     await _call('e2ee.wait_for_backup_upload', {});
   }
 
+  /// Back up the account's message keys and return the recovery key, which
+  /// is shown once. Sets up cross-signing first when the account has none;
+  /// a homeserver that wants the [password] for that fails with details
+  /// `{'reason': 'password_required'}` when it is not given.
+  Future<String> setUpKeyBackup({String? password}) async {
+    final result = await _call('e2ee.set_up_key_backup', {
+      if (password != null) 'password': password,
+    });
+    return result['recovery_key'] as String;
+  }
+
+  /// Backup and cross-signing state, and the account's sessions.
+  Future<SecurityOverview> securityOverview() async {
+    final result = await _call('e2ee.security_overview', {});
+    return SecurityOverview.fromJson(Map<String, dynamic>.from(result));
+  }
+
   Future<String> uploadMedia(
     String roomId,
     String filename,

@@ -7,3 +7,4 @@ export 'paginated_thread_messages.dart';
 export 'reaction_event.dart';
 export 'receipt_event.dart';
 export 'thread_summary.dart';
+export 'security.dart';

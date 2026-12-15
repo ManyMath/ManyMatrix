@@ -24,6 +24,9 @@ pub enum Error {
         max_bytes: usize,
     },
 
+    #[error("The homeserver asks for your password to set up verification.")]
+    PasswordRequired,
+
     #[error("{0}")]
     Other(String),
 }
@@ -59,6 +62,7 @@ impl Error {
                 "actual_bytes": actual_bytes,
                 "max_bytes": max_bytes,
             }),
+            Self::PasswordRequired => serde_json::json!({ "reason": "password_required" }),
             _ => serde_json::json!({}),
         }
     }
@@ -100,5 +104,11 @@ mod tests {
 
         assert_eq!(details["status_code"], 404);
         assert_eq!(details["errcode"], "M_NOT_FOUND");
+    }
+
+    #[test]
+    fn a_wanted_password_is_marked_in_the_details() {
+        let details = super::Error::PasswordRequired.details();
+        assert_eq!(details["reason"], "password_required");
     }
 }

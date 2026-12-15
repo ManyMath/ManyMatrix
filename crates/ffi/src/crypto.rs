@@ -2,7 +2,7 @@ use std::ffi::c_char;
 
 use crate::client::{client_from_handle, ManyMatrixClient};
 use crate::types::FfiResult;
-use crate::{ffi_try, str_from_ptr, RUNTIME};
+use crate::{ffi_try, optional_str_from_ptr, str_from_ptr, RUNTIME};
 
 /// Enable end-to-end encryption on a room.
 ///
@@ -235,4 +235,45 @@ pub unsafe extern "C" fn manymatrix_wait_for_backup_upload(
         Ok(()) => FfiResult::success_void(),
         Err(e) => FfiResult::error_from(&e),
     }
+}
+
+fn json_result<T: serde::Serialize>(value: Result<T, manymatrix_core::Error>) -> FfiResult {
+    match value {
+        Ok(value) => match serde_json::to_string(&value) {
+            Ok(json) => FfiResult::success_string(&json),
+            Err(e) => FfiResult::error_from(&e),
+        },
+        Err(e) => FfiResult::error_from(&e),
+    }
+}
+
+/// Back up the account's message keys and return the recovery key in
+/// `FfiResult.data`. Sets up cross-signing first when the account has none.
+/// `password` may be null; a homeserver that asks for it then fails with
+/// details `{"reason": "password_required"}`.
+///
+/// # Safety
+/// `handle` must be a valid ManyMatrixClient pointer.
+#[no_mangle]
+pub unsafe extern "C" fn manymatrix_set_up_key_backup(
+    handle: *mut ManyMatrixClient,
+    password: *const c_char,
+) -> FfiResult {
+    let client = ffi_try!(client_from_handle(handle));
+    let password = ffi_try!(optional_str_from_ptr(password));
+    match RUNTIME.block_on(client.set_up_key_backup(password)) {
+        Ok(recovery_key) => FfiResult::success_string(&recovery_key),
+        Err(e) => FfiResult::error_from(&e),
+    }
+}
+
+/// The account's backup and cross-signing state and its sessions, as a
+/// JSON `SecurityOverview` in `FfiResult.data`.
+///
+/// # Safety
+/// `handle` must be a valid ManyMatrixClient pointer.
+#[no_mangle]
+pub unsafe extern "C" fn manymatrix_security_overview(handle: *mut ManyMatrixClient) -> FfiResult {
+    let client = ffi_try!(client_from_handle(handle));
+    json_result(RUNTIME.block_on(client.security_overview()))
 }

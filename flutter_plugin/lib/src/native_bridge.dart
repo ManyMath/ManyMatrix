@@ -247,6 +247,10 @@ class ManyMatrixBridge implements ffi.Finalizable {
         return _execHandleOnly(bindings, method, args);
       case 'wait_for_backup_upload':
         return _execHandleOnly(bindings, method, args);
+      case 'security_overview':
+        return _execHandleOnly(bindings, method, args);
+      case 'set_up_key_backup':
+        return _execWithHandleAndStrings(bindings, method, args);
       case 'upload_media':
         return _execUploadMedia(bindings, args);
       case 'download_media':
@@ -329,6 +333,8 @@ class ManyMatrixBridge implements ffi.Finalizable {
         result = bindings.manymatrix_enable_recovery(handle);
       case 'wait_for_backup_upload':
         result = bindings.manymatrix_wait_for_backup_upload(handle);
+      case 'security_overview':
+        result = bindings.manymatrix_security_overview(handle);
       default:
         throw Exception('Unknown handle-only method: $method');
     }
@@ -383,6 +389,17 @@ class ManyMatrixBridge implements ffi.Finalizable {
           calloc.free(username);
           calloc.free(password);
           if (deviceId != null) calloc.free(deviceId);
+        }
+      case 'set_up_key_backup':
+        final password = (args['password'] as String?)?.toNativeUtf8();
+        try {
+          final result = bindings.manymatrix_set_up_key_backup(
+            handle,
+            password == null ? ffi.nullptr : password.cast(),
+          );
+          return _extractStringResult(bindings, result);
+        } finally {
+          if (password != null) calloc.free(password);
         }
       case 'register':
         final username = (args['username'] as String).toNativeUtf8();
@@ -1585,6 +1602,23 @@ class ManyMatrixBridge implements ffi.Finalizable {
   /// Block until locally-created room keys finish uploading to backup.
   Future<void> waitForBackupUpload() async {
     await _call('wait_for_backup_upload', {});
+  }
+
+  /// Back up the account's message keys and return the recovery key, which
+  /// is shown once. Sets up cross-signing first when the account has none;
+  /// a homeserver that wants the [password] for that fails with details
+  /// `{'reason': 'password_required'}` when it is not given.
+  Future<String> setUpKeyBackup({String? password}) async {
+    final result = await _call('set_up_key_backup', {
+      if (password != null) 'password': password,
+    });
+    return result as String;
+  }
+
+  /// Backup and cross-signing state, and the account's sessions.
+  Future<SecurityOverview> securityOverview() async {
+    final json = await _call('security_overview', {}) as String;
+    return SecurityOverview.fromJson(jsonDecode(json) as Map<String, dynamic>);
   }
 
   /// Upload media to a room. Returns event ID.
