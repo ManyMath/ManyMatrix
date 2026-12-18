@@ -9,6 +9,7 @@ import 'matrix/auth.dart';
 import 'matrix/providers.dart';
 import 'platform/runtime.dart';
 import 'rooms/rooms_page.dart';
+import 'security/verification.dart';
 import 'theme.dart';
 
 class ManyMatrixApp extends ConsumerWidget {
@@ -144,7 +145,9 @@ class AuthGate extends ConsumerWidget {
     final auth = ref.watch(authControllerProvider);
     return switch (auth) {
       AuthRestoring() => const _RestoringSplash(),
-      AuthAuthenticated() => const RoomsPage(),
+      AuthAuthenticated() => const VerificationRequestListener(
+        child: RoomsPage(),
+      ),
       AuthUnauthenticated() ||
       AuthAuthenticating() ||
       AuthRecoveryNeeded() => const LoginPage(),

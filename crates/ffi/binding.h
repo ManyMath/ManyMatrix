@@ -578,6 +578,38 @@ struct FfiResult manymatrix_set_up_key_backup(struct ManyMatrixClient *handle,
  struct FfiResult manymatrix_security_overview(struct ManyMatrixClient *handle);
 
 /**
+ * Open verification requests from other sessions, as a JSON array of
+ * `IncomingVerification` in `FfiResult.data`.
+ *
+ * # Safety
+ * `handle` must be a valid ManyMatrixClient pointer.
+ */
+ struct FfiResult manymatrix_incoming_verifications(struct ManyMatrixClient *handle);
+
+/**
+ * Where a verification stands, as a JSON `VerificationStatus` in
+ * `FfiResult.data`.
+ *
+ * # Safety
+ * `handle` must be a valid ManyMatrixClient pointer.
+ */
+
+struct FfiResult manymatrix_verification_status(struct ManyMatrixClient *handle,
+                                                const char *user_id,
+                                                const char *flow_id);
+
+/**
+ * Tell the other session the emojis did not match, ending the verification.
+ *
+ * # Safety
+ * `handle` must be a valid ManyMatrixClient pointer.
+ */
+
+struct FfiResult manymatrix_sas_mismatch(struct ManyMatrixClient *handle,
+                                         const char *user_id,
+                                         const char *flow_id);
+
+/**
  * Upload a file as an attachment to a room.
  *
  * Returns the event ID string in `FfiResult.data`.

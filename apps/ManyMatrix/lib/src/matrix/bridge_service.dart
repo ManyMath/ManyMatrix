@@ -246,7 +246,8 @@ abstract interface class ProfileService {
   Future<void> setOwnDisplayName(String name);
 }
 
-/// Optional message backup for the signed-in account.
+/// Optional message backup and session verification for the signed-in
+/// account.
 abstract interface class SecurityService {
   /// Whether messages are backed up, and the account's sessions.
   Future<SecurityOverview> securityOverview();
@@ -258,6 +259,20 @@ abstract interface class SecurityService {
 
   /// Joins the account's backup with its recovery key.
   Future<void> restoreKeyBackup(String recoveryKey);
+
+  /// Requests from the account's other sessions to verify this one.
+  Future<List<IncomingVerification>> incomingVerifications();
+
+  /// Asks another session of this account to verify. Returns the flow ID.
+  Future<String> requestSessionVerification(String deviceId);
+
+  Future<VerificationStatus> verificationStatus(String userId, String flowId);
+  Future<void> acceptVerification(String userId, String flowId);
+  Future<void> startEmojiComparison(String userId, String flowId);
+  Future<void> acceptEmojiComparison(String userId, String flowId);
+  Future<void> confirmEmojiMatch(String userId, String flowId);
+  Future<void> reportEmojiMismatch(String userId, String flowId);
+  Future<void> cancelVerification(String userId, String flowId);
 }
 
 /// Whether setting up a backup stopped because the homeserver wants the
@@ -1264,6 +1279,45 @@ class BridgeMatrixService
   @override
   Future<void> restoreKeyBackup(String recoveryKey) =>
       _requireClient.restoreKeyBackup(recoveryKey);
+
+  @override
+  Future<List<IncomingVerification>> incomingVerifications() =>
+      _requireClient.incomingVerifications();
+
+  @override
+  Future<String> requestSessionVerification(String deviceId) {
+    final userId = _userId;
+    if (userId == null) throw StateError('Not logged in');
+    return _requireClient.startVerification(userId, deviceId);
+  }
+
+  @override
+  Future<VerificationStatus> verificationStatus(String userId, String flowId) =>
+      _requireClient.verificationStatus(userId, flowId);
+
+  @override
+  Future<void> acceptVerification(String userId, String flowId) =>
+      _requireClient.acceptVerification(userId, flowId);
+
+  @override
+  Future<void> startEmojiComparison(String userId, String flowId) =>
+      _requireClient.startSas(userId, flowId);
+
+  @override
+  Future<void> acceptEmojiComparison(String userId, String flowId) =>
+      _requireClient.acceptSas(userId, flowId);
+
+  @override
+  Future<void> confirmEmojiMatch(String userId, String flowId) =>
+      _requireClient.confirmSas(userId, flowId);
+
+  @override
+  Future<void> reportEmojiMismatch(String userId, String flowId) =>
+      _requireClient.sasMismatch(userId, flowId);
+
+  @override
+  Future<void> cancelVerification(String userId, String flowId) =>
+      _requireClient.cancelVerification(userId, flowId);
 
   @override
   Future<void> setOwnDisplayName(String name) =>

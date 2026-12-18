@@ -1727,6 +1727,34 @@ class ManyMatrixBridge {
     return SecurityOverview.fromJson(Map<String, dynamic>.from(result));
   }
 
+  /// Open verification requests from other sessions.
+  Future<List<IncomingVerification>> incomingVerifications() async {
+    final result = await _call('e2ee.incoming_verifications', {});
+    return [
+      for (final item in result['requests'] as List<dynamic>)
+        IncomingVerification.fromJson(
+          Map<String, dynamic>.from(item as Map),
+        ),
+    ];
+  }
+
+  /// Where a verification stands, with the emojis once they are ready.
+  Future<VerificationStatus> verificationStatus(
+    String userId,
+    String flowId,
+  ) async {
+    final result = await _call('e2ee.verification_status', {
+      'user_id': userId,
+      'flow_id': flowId,
+    });
+    return VerificationStatus.fromJson(Map<String, dynamic>.from(result));
+  }
+
+  /// Tell the other session the emojis did not match.
+  Future<void> sasMismatch(String userId, String flowId) async {
+    await _call('e2ee.sas_mismatch', {'user_id': userId, 'flow_id': flowId});
+  }
+
   Future<String> uploadMedia(
     String roomId,
     String filename,

@@ -527,4 +527,44 @@ void main() {
       );
     });
   });
+
+  group('VerificationStatus', () {
+    test('reads the emojis to compare', () {
+      final status = VerificationStatus.fromJson({
+        'state': 'compare',
+        'we_started': true,
+        'emojis': [
+          {'symbol': '🐶', 'description': 'Dog'},
+          {'symbol': '🔑', 'description': 'Key'},
+        ],
+        'cancel_reason': null,
+        'cancelled_by_us': false,
+      });
+      expect(status.state, 'compare');
+      expect(status.weStarted, isTrue);
+      expect(status.emojis.map((e) => e.description), ['Dog', 'Key']);
+    });
+
+    test('reads a cancellation', () {
+      final status = VerificationStatus.fromJson({
+        'state': 'cancelled',
+        'we_started': false,
+        'emojis': <dynamic>[],
+        'cancel_reason': 'The short auth string did not match',
+        'cancelled_by_us': true,
+      });
+      expect(status.cancelReason, contains('did not match'));
+      expect(status.cancelledByUs, isTrue);
+    });
+
+    test('reads an incoming request', () {
+      final request = IncomingVerification.fromJson({
+        'user_id': '@ada:example.org',
+        'flow_id': 'flow',
+        'device_id': 'PHONE',
+        'device_name': 'Phone',
+      });
+      expect(request.deviceName, 'Phone');
+    });
+  });
 }

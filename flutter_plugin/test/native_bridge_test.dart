@@ -145,7 +145,7 @@ void main() {
     );
   });
 
-  test('ManyMatrixBridge exposes key backup', () {
+  test('ManyMatrixBridge exposes key backup and session verification', () {
     void accepts<T>(Future<T> Function(ManyMatrixBridge) call) {
       expect(call, isA<Future<T> Function(ManyMatrixBridge)>());
     }
@@ -153,6 +153,13 @@ void main() {
     accepts<String>((bridge) => bridge.setUpKeyBackup());
     accepts<String>((bridge) => bridge.setUpKeyBackup(password: 'secret'));
     accepts<SecurityOverview>((bridge) => bridge.securityOverview());
+    accepts<List<IncomingVerification>>(
+      (bridge) => bridge.incomingVerifications(),
+    );
+    accepts<VerificationStatus>(
+      (bridge) => bridge.verificationStatus('@ada:example.org', 'flow'),
+    );
+    accepts<void>((bridge) => bridge.sasMismatch('@ada:example.org', 'flow'));
   });
 
   test('ManyMatrixBridge exposes own display name API', () {

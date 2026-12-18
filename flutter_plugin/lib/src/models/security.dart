@@ -84,3 +84,69 @@ class SecurityOverview {
         'sessions': [for (final session in sessions) session.toJson()],
       };
 }
+
+/// A verification request from another session, not answered yet.
+class IncomingVerification {
+  const IncomingVerification({
+    required this.userId,
+    required this.flowId,
+    required this.deviceId,
+    this.deviceName,
+  });
+
+  final String userId;
+  final String flowId;
+  final String deviceId;
+  final String? deviceName;
+
+  factory IncomingVerification.fromJson(Map<String, dynamic> json) =>
+      IncomingVerification(
+        userId: json['user_id'] as String,
+        flowId: json['flow_id'] as String,
+        deviceId: json['device_id'] as String,
+        deviceName: json['device_name'] as String?,
+      );
+}
+
+/// One emoji of the seven both sessions compare.
+class SasEmoji {
+  const SasEmoji({required this.symbol, required this.description});
+
+  final String symbol;
+  final String description;
+
+  factory SasEmoji.fromJson(Map<String, dynamic> json) => SasEmoji(
+        symbol: json['symbol'] as String,
+        description: json['description'] as String,
+      );
+}
+
+/// Where an emoji verification stands.
+class VerificationStatus {
+  const VerificationStatus({
+    required this.state,
+    this.weStarted = false,
+    this.emojis = const <SasEmoji>[],
+    this.cancelReason,
+    this.cancelledByUs = false,
+  });
+
+  /// `waiting`, `incoming`, `ready`, `sas_offered`, `starting`, `compare`,
+  /// `confirmed`, `done` or `cancelled`.
+  final String state;
+  final bool weStarted;
+  final List<SasEmoji> emojis;
+  final String? cancelReason;
+  final bool cancelledByUs;
+
+  factory VerificationStatus.fromJson(Map<String, dynamic> json) =>
+      VerificationStatus(
+        state: json['state'] as String,
+        weStarted: json['we_started'] as bool? ?? false,
+        emojis: (json['emojis'] as List<dynamic>? ?? const <dynamic>[])
+            .map((e) => SasEmoji.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        cancelReason: json['cancel_reason'] as String?,
+        cancelledByUs: json['cancelled_by_us'] as bool? ?? false,
+      );
+}

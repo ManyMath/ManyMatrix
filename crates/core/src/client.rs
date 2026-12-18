@@ -15,6 +15,9 @@ use tokio::sync::Mutex;
 
 use matrix_sdk::attachment::AttachmentConfig;
 use matrix_sdk::config::SyncSettings;
+use matrix_sdk::encryption::verification::{
+    CancelInfo, SasState, SasVerification, VerificationRequest, VerificationRequestState,
+};
 use matrix_sdk::encryption::{BackupDownloadStrategy, EncryptionSettings};
 use matrix_sdk::media::{MediaFormat, MediaRequestParameters, MediaThumbnailSettings};
 use matrix_sdk::room::{IncludeRelations, ListThreadsOptions, MessagesOptions, RelationsOptions};
@@ -33,6 +36,7 @@ use matrix_sdk::ruma::api::client::sync::sync_events::v3::{
 };
 use matrix_sdk::ruma::api::client::uiaa;
 use matrix_sdk::ruma::api::{FeatureFlag, MatrixVersion, SupportedVersions};
+use matrix_sdk::ruma::events::key::verification::request::ToDeviceKeyVerificationRequestEvent;
 use matrix_sdk::ruma::events::reaction::ReactionEventContent;
 use matrix_sdk::ruma::events::receipt::{ReceiptEventContent, ReceiptThread};
 use matrix_sdk::ruma::events::relation::{Annotation, Thread};
@@ -63,10 +67,10 @@ use tracing::{info, warn};
 
 use crate::session::StoredSession;
 use crate::types::{
-    CreateRoomOptions, CustomEvent, LastMessage, MembershipChange, MessageEvent, OwnSession,
-    PaginatedMessages, PaginatedThreadMessages, ReactionEvent, ReceiptEvent, RoomDetails,
-    RoomInvite, RoomMemberProfile, RoomSummary, RoomVisibility, SasEmoji, SasEmojis,
-    SecurityOverview, ServerCapabilities, ThreadSummary,
+    CreateRoomOptions, CustomEvent, IncomingVerification, LastMessage, MembershipChange,
+    MessageEvent, OwnSession, PaginatedMessages, PaginatedThreadMessages, ReactionEvent,
+    ReceiptEvent, RoomDetails, RoomInvite, RoomMemberProfile, RoomSummary, RoomVisibility,
+    SasEmoji, SasEmojis, SecurityOverview, ServerCapabilities, ThreadSummary, VerificationStatus,
 };
 use crate::Error;
 
@@ -676,6 +680,12 @@ pub struct ManyMatrixClient {
     optimistic_last_messages: Arc<StdMutex<HashMap<String, LastMessageCandidate>>>,
     room_previews: Arc<StdMutex<RoomPreviewCache>>,
     thread_unread_cache: Arc<Mutex<ThreadUnreadCache>>,
+    /// Verification requests by `(other user, flow ID)`: the ones other
+    /// sessions sent and the ones this session started. matrix-sdk looks
+    /// requests up by flow ID but does not list them, and drops finished
+    /// ones, so holding them here is how incoming requests are found and how
+    /// a finished verification still reports `done` or `cancelled`.
+    verification_requests: Arc<StdMutex<HashMap<(String, String), VerificationRequest>>>,
 }
 
 #[derive(Debug, Default)]
@@ -2285,7 +2295,9 @@ impl ManyMatrixClient {
             .map_err(|e| Error::Other(format!("get device failed: {e}")))?
             .ok_or_else(|| Error::Other("device not found".into()))?;
         let request = device.request_verification().await?;
-        Ok(request.flow_id().to_string())
+        let flow_id = request.flow_id().to_string();
+        self.remember_verification(user_id.as_str(), &flow_id, request);
+        Ok(flow_id)
     }
 
     /// Accept an incoming SAS verification request.
@@ -2606,6 +2618,194 @@ impl ManyMatrixClient {
             this_session_verified,
             sessions,
         })
+    }
+
+    /// Remember verification requests other sessions send this one, so
+    /// [`Self::incoming_verifications`] can list them. Attached once, when
+    /// the client is built.
+    fn attach_verification_tracking(&self) {
+        let requests = self.verification_requests.clone();
+        self.client.add_event_handler(
+            move |event: ToDeviceKeyVerificationRequestEvent, client: Client| {
+                let requests = requests.clone();
+                async move {
+                    let flow_id = event.content.transaction_id.to_string();
+                    let Some(request) = client
+                        .encryption()
+                        .get_verification_request(&event.sender, &flow_id)
+                        .await
+                    else {
+                        return;
+                    };
+                    requests
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .insert((event.sender.to_string(), flow_id), request);
+                }
+            },
+        );
+    }
+
+    fn remember_verification(&self, user_id: &str, flow_id: &str, request: VerificationRequest) {
+        self.verification_requests
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert((user_id.to_owned(), flow_id.to_owned()), request);
+    }
+
+    async fn find_verification_request(
+        &self,
+        user_id: &UserId,
+        flow_id: &str,
+    ) -> Option<VerificationRequest> {
+        let key = (user_id.to_string(), flow_id.to_owned());
+        let known = self
+            .verification_requests
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&key)
+            .cloned();
+        if known.is_some() {
+            return known;
+        }
+        let request = self
+            .client
+            .encryption()
+            .get_verification_request(user_id, flow_id)
+            .await?;
+        self.remember_verification(user_id.as_str(), flow_id, request.clone());
+        Some(request)
+    }
+
+    /// Verification requests from other sessions that this one has not
+    /// answered and that are still open.
+    pub async fn incoming_verifications(&self) -> Result<Vec<IncomingVerification>, Error> {
+        let known: Vec<_> = self
+            .verification_requests
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .map(|((user_id, flow_id), request)| {
+                (user_id.clone(), flow_id.clone(), request.clone())
+            })
+            .collect();
+        let mut open: Vec<IncomingVerification> = known
+            .into_iter()
+            .filter(|(_, _, request)| !request.we_started())
+            .filter_map(|(user_id, flow_id, request)| match request.state() {
+                VerificationRequestState::Requested {
+                    other_device_data, ..
+                } => Some(IncomingVerification {
+                    user_id,
+                    flow_id,
+                    device_id: other_device_data.device_id().to_string(),
+                    device_name: other_device_data.display_name().map(str::to_owned),
+                }),
+                _ => None,
+            })
+            .collect();
+        open.sort_by(|a, b| a.flow_id.cmp(&b.flow_id));
+        Ok(open)
+    }
+
+    /// Where the verification `flow_id` with `user_id` stands, with the
+    /// emojis to compare once both sides have them.
+    pub async fn verification_status(
+        &self,
+        user_id: &str,
+        flow_id: &str,
+    ) -> Result<VerificationStatus, Error> {
+        let user_id = <&UserId>::try_from(user_id)
+            .map_err(|e| Error::IdParse(format!("invalid user ID: {e}")))?;
+        let encryption = self.client.encryption();
+        let status = |state: &str, we_started: bool| VerificationStatus {
+            state: state.to_owned(),
+            we_started,
+            emojis: Vec::new(),
+            cancel_reason: None,
+            cancelled_by_us: false,
+        };
+        let cancelled = |info: &CancelInfo, we_started: bool| VerificationStatus {
+            cancel_reason: Some(info.reason().to_owned()),
+            cancelled_by_us: info.cancelled_by_us(),
+            ..status("cancelled", we_started)
+        };
+        let sas_status = |sas: &SasVerification, we_started: bool| match sas.state() {
+            SasState::Created { .. } | SasState::Accepted { .. } => status("starting", we_started),
+            SasState::Started { .. } => {
+                if sas.we_started() {
+                    status("starting", we_started)
+                } else {
+                    status("sas_offered", we_started)
+                }
+            }
+            SasState::KeysExchanged { emojis, .. } => VerificationStatus {
+                emojis: emojis
+                    .map(|emojis| {
+                        emojis
+                            .emojis
+                            .iter()
+                            .map(|emoji| SasEmoji {
+                                symbol: emoji.symbol.to_owned(),
+                                description: emoji.description.to_owned(),
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                ..status("compare", we_started)
+            },
+            SasState::Confirmed => status("confirmed", we_started),
+            SasState::Done { .. } => status("done", we_started),
+            SasState::Cancelled(info) => cancelled(&info, we_started),
+        };
+
+        if let Some(request) = self.find_verification_request(user_id, flow_id).await {
+            let we_started = request.we_started();
+            return Ok(match request.state() {
+                VerificationRequestState::Created { .. } => status("waiting", true),
+                VerificationRequestState::Requested { .. } => {
+                    status(if we_started { "waiting" } else { "incoming" }, we_started)
+                }
+                VerificationRequestState::Ready { .. } => status("ready", we_started),
+                VerificationRequestState::Transitioned { verification } => {
+                    match verification.sas() {
+                        Some(sas) => sas_status(&sas, we_started),
+                        None => {
+                            return Err(Error::Other("only emoji verification is supported".into()))
+                        }
+                    }
+                }
+                VerificationRequestState::Done => status("done", we_started),
+                VerificationRequestState::Cancelled(info) => cancelled(&info, we_started),
+            });
+        }
+        let verification = encryption
+            .get_verification(user_id, flow_id)
+            .await
+            .ok_or_else(|| Error::Other("verification not found".into()))?;
+        let sas = verification
+            .sas()
+            .ok_or_else(|| Error::Other("only emoji verification is supported".into()))?;
+        let we_started = sas.we_started();
+        Ok(sas_status(&sas, we_started))
+    }
+
+    /// Tell the other session the emojis did not match, which ends the
+    /// verification.
+    pub async fn sas_mismatch(&self, user_id: &str, flow_id: &str) -> Result<(), Error> {
+        let user_id = <&UserId>::try_from(user_id)
+            .map_err(|e| Error::IdParse(format!("invalid user ID: {e}")))?;
+        let verification = self
+            .client
+            .encryption()
+            .get_verification(user_id, flow_id)
+            .await
+            .ok_or_else(|| Error::Other("verification not found".into()))?;
+        let sas = verification
+            .sas()
+            .ok_or_else(|| Error::Other("not a SAS verification".into()))?;
+        sas.mismatch().await?;
+        Ok(())
     }
 
     /// Returns the current user's Matrix ID (e.g. `@alice:example.com`), or `None` if not logged in.
@@ -2946,9 +3146,11 @@ impl ManyMatrixClient {
             optimistic_last_messages: Arc::new(StdMutex::new(HashMap::new())),
             room_previews: Arc::new(StdMutex::new(RoomPreviewCache::default())),
             thread_unread_cache: Arc::new(Mutex::new(ThreadUnreadCache::default())),
+            verification_requests: Arc::new(StdMutex::new(HashMap::new())),
             store_path: store_path.to_owned(),
         };
         this.attach_room_preview_tracking();
+        this.attach_verification_tracking();
         Ok(this)
     }
 }
@@ -5012,6 +5214,9 @@ impl ManyMatrixClient {
             )?;
         }
         info!("WASM client built for {}", homeserver);
+        // The browser build runs on one worker thread, where matrix-sdk's
+        // verification requests are neither Send nor Sync.
+        #[allow(clippy::arc_with_non_send_sync)]
         let this = Self {
             client,
             homeserver,
@@ -5024,9 +5229,11 @@ impl ManyMatrixClient {
             optimistic_last_messages: Arc::new(StdMutex::new(HashMap::new())),
             room_previews: Arc::new(StdMutex::new(RoomPreviewCache::default())),
             thread_unread_cache: Arc::new(Mutex::new(ThreadUnreadCache::default())),
+            verification_requests: Arc::new(StdMutex::new(HashMap::new())),
             store_path: PathBuf::from(store_name),
         };
         this.attach_room_preview_tracking();
+        this.attach_verification_tracking();
         Ok(this)
     }
 }

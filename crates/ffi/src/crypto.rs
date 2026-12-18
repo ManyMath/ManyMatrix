@@ -277,3 +277,52 @@ pub unsafe extern "C" fn manymatrix_security_overview(handle: *mut ManyMatrixCli
     let client = ffi_try!(client_from_handle(handle));
     json_result(RUNTIME.block_on(client.security_overview()))
 }
+
+/// Open verification requests from other sessions, as a JSON array of
+/// `IncomingVerification` in `FfiResult.data`.
+///
+/// # Safety
+/// `handle` must be a valid ManyMatrixClient pointer.
+#[no_mangle]
+pub unsafe extern "C" fn manymatrix_incoming_verifications(
+    handle: *mut ManyMatrixClient,
+) -> FfiResult {
+    let client = ffi_try!(client_from_handle(handle));
+    json_result(RUNTIME.block_on(client.incoming_verifications()))
+}
+
+/// Where a verification stands, as a JSON `VerificationStatus` in
+/// `FfiResult.data`.
+///
+/// # Safety
+/// `handle` must be a valid ManyMatrixClient pointer.
+#[no_mangle]
+pub unsafe extern "C" fn manymatrix_verification_status(
+    handle: *mut ManyMatrixClient,
+    user_id: *const c_char,
+    flow_id: *const c_char,
+) -> FfiResult {
+    let client = ffi_try!(client_from_handle(handle));
+    let user_id = ffi_try!(str_from_ptr(user_id));
+    let flow_id = ffi_try!(str_from_ptr(flow_id));
+    json_result(RUNTIME.block_on(client.verification_status(user_id, flow_id)))
+}
+
+/// Tell the other session the emojis did not match, ending the verification.
+///
+/// # Safety
+/// `handle` must be a valid ManyMatrixClient pointer.
+#[no_mangle]
+pub unsafe extern "C" fn manymatrix_sas_mismatch(
+    handle: *mut ManyMatrixClient,
+    user_id: *const c_char,
+    flow_id: *const c_char,
+) -> FfiResult {
+    let client = ffi_try!(client_from_handle(handle));
+    let user_id = ffi_try!(str_from_ptr(user_id));
+    let flow_id = ffi_try!(str_from_ptr(flow_id));
+    match RUNTIME.block_on(client.sas_mismatch(user_id, flow_id)) {
+        Ok(()) => FfiResult::success_void(),
+        Err(e) => FfiResult::error_from(&e),
+    }
+}

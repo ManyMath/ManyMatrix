@@ -249,6 +249,12 @@ class ManyMatrixBridge implements ffi.Finalizable {
         return _execHandleOnly(bindings, method, args);
       case 'security_overview':
         return _execHandleOnly(bindings, method, args);
+      case 'incoming_verifications':
+        return _execHandleOnly(bindings, method, args);
+      case 'verification_status':
+        return _execWithHandleAndTwoStrings(bindings, method, args);
+      case 'sas_mismatch':
+        return _execWithHandleAndTwoStrings(bindings, method, args);
       case 'set_up_key_backup':
         return _execWithHandleAndStrings(bindings, method, args);
       case 'upload_media':
@@ -335,6 +341,8 @@ class ManyMatrixBridge implements ffi.Finalizable {
         result = bindings.manymatrix_wait_for_backup_upload(handle);
       case 'security_overview':
         result = bindings.manymatrix_security_overview(handle);
+      case 'incoming_verifications':
+        result = bindings.manymatrix_incoming_verifications(handle);
       default:
         throw Exception('Unknown handle-only method: $method');
     }
@@ -533,6 +541,12 @@ class ManyMatrixBridge implements ffi.Finalizable {
         case 'cancel_verification':
           result = bindings.manymatrix_cancel_verification(
               handle, s1.cast(), s2.cast());
+        case 'verification_status':
+          result = bindings.manymatrix_verification_status(
+              handle, s1.cast(), s2.cast());
+        case 'sas_mismatch':
+          result =
+              bindings.manymatrix_sas_mismatch(handle, s1.cast(), s2.cast());
         default:
           throw Exception('Unknown two-string method: $method');
       }
@@ -1619,6 +1633,34 @@ class ManyMatrixBridge implements ffi.Finalizable {
   Future<SecurityOverview> securityOverview() async {
     final json = await _call('security_overview', {}) as String;
     return SecurityOverview.fromJson(jsonDecode(json) as Map<String, dynamic>);
+  }
+
+  /// Open verification requests from other sessions.
+  Future<List<IncomingVerification>> incomingVerifications() async {
+    final json = await _call('incoming_verifications', {}) as String;
+    return [
+      for (final item in jsonDecode(json) as List<dynamic>)
+        IncomingVerification.fromJson(item as Map<String, dynamic>),
+    ];
+  }
+
+  /// Where a verification stands, with the emojis once they are ready.
+  Future<VerificationStatus> verificationStatus(
+    String userId,
+    String flowId,
+  ) async {
+    final json = await _call('verification_status', {
+      's1': userId,
+      's2': flowId,
+    }) as String;
+    return VerificationStatus.fromJson(
+      jsonDecode(json) as Map<String, dynamic>,
+    );
+  }
+
+  /// Tell the other session the emojis did not match.
+  Future<void> sasMismatch(String userId, String flowId) async {
+    await _call('sas_mismatch', {'s1': userId, 's2': flowId});
   }
 
   /// Upload media to a room. Returns event ID.

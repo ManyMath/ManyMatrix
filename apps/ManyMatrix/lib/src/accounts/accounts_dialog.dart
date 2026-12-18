@@ -164,7 +164,7 @@ class _SecuritySection extends ConsumerWidget {
               await openSecurityPage(context);
               ref.invalidate(securityOverviewProvider);
             },
-            child: const Text('Message backup'),
+            child: const Text('Backup and sessions'),
           ),
         ),
       ],

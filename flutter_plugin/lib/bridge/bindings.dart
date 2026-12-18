@@ -1120,6 +1120,81 @@ class ManyMatrixBindings {
   late final _manymatrix_security_overview = _manymatrix_security_overviewPtr
       .asFunction<FfiResult Function(ffi.Pointer<ManyMatrixClient>)>();
 
+  /// Open verification requests from other sessions, as a JSON array of
+  /// `IncomingVerification` in `FfiResult.data`.
+  ///
+  /// # Safety
+  /// `handle` must be a valid ManyMatrixClient pointer.
+  FfiResult manymatrix_incoming_verifications(
+    ffi.Pointer<ManyMatrixClient> handle,
+  ) {
+    return _manymatrix_incoming_verifications(
+      handle,
+    );
+  }
+
+  late final _manymatrix_incoming_verificationsPtr = _lookup<
+          ffi
+          .NativeFunction<FfiResult Function(ffi.Pointer<ManyMatrixClient>)>>(
+      'manymatrix_incoming_verifications');
+  late final _manymatrix_incoming_verifications =
+      _manymatrix_incoming_verificationsPtr
+          .asFunction<FfiResult Function(ffi.Pointer<ManyMatrixClient>)>();
+
+  /// Where a verification stands, as a JSON `VerificationStatus` in
+  /// `FfiResult.data`.
+  ///
+  /// # Safety
+  /// `handle` must be a valid ManyMatrixClient pointer.
+  FfiResult manymatrix_verification_status(
+    ffi.Pointer<ManyMatrixClient> handle,
+    ffi.Pointer<ffi.Char> user_id,
+    ffi.Pointer<ffi.Char> flow_id,
+  ) {
+    return _manymatrix_verification_status(
+      handle,
+      user_id,
+      flow_id,
+    );
+  }
+
+  late final _manymatrix_verification_statusPtr = _lookup<
+      ffi.NativeFunction<
+          FfiResult Function(
+              ffi.Pointer<ManyMatrixClient>,
+              ffi.Pointer<ffi.Char>,
+              ffi.Pointer<ffi.Char>)>>('manymatrix_verification_status');
+  late final _manymatrix_verification_status =
+      _manymatrix_verification_statusPtr.asFunction<
+          FfiResult Function(ffi.Pointer<ManyMatrixClient>,
+              ffi.Pointer<ffi.Char>, ffi.Pointer<ffi.Char>)>();
+
+  /// Tell the other session the emojis did not match, ending the verification.
+  ///
+  /// # Safety
+  /// `handle` must be a valid ManyMatrixClient pointer.
+  FfiResult manymatrix_sas_mismatch(
+    ffi.Pointer<ManyMatrixClient> handle,
+    ffi.Pointer<ffi.Char> user_id,
+    ffi.Pointer<ffi.Char> flow_id,
+  ) {
+    return _manymatrix_sas_mismatch(
+      handle,
+      user_id,
+      flow_id,
+    );
+  }
+
+  late final _manymatrix_sas_mismatchPtr = _lookup<
+      ffi.NativeFunction<
+          FfiResult Function(
+              ffi.Pointer<ManyMatrixClient>,
+              ffi.Pointer<ffi.Char>,
+              ffi.Pointer<ffi.Char>)>>('manymatrix_sas_mismatch');
+  late final _manymatrix_sas_mismatch = _manymatrix_sas_mismatchPtr.asFunction<
+      FfiResult Function(ffi.Pointer<ManyMatrixClient>, ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Char>)>();
+
   /// Upload a file as an attachment to a room.
   ///
   /// Returns the event ID string in `FfiResult.data`.

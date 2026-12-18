@@ -3,8 +3,11 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:manymatrix/manymatrix.dart';
 import 'package:manyui/manyui.dart';
 
+import '../matrix/bridge_service.dart';
 import '../matrix/matrix_display.dart';
+import '../matrix/providers.dart';
 import 'backup.dart';
+import 'verification.dart';
 
 /// Opens the security page for the signed-in account.
 Future<void> openSecurityPage(BuildContext context) {
@@ -16,7 +19,7 @@ Future<void> openSecurityPage(BuildContext context) {
   );
 }
 
-/// Message backup for the signed-in account.
+/// Message backup and the account's sessions.
 class SecurityPage extends ConsumerWidget {
   const SecurityPage({super.key});
 
@@ -40,15 +43,16 @@ class SecurityPage extends ConsumerWidget {
         ],
       ),
       body: overview.when(
-        loading: () =>
-            const Center(child: MLoadingState(message: 'Checking backup')),
+        loading: () => const Center(
+          child: MLoadingState(message: 'Checking backup and sessions'),
+        ),
         error: (error, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: MAlert(
               variant: MAlertVariant.destructive,
               message:
-                  'Could not check backup: '
+                  'Could not check backup and sessions: '
                   '${matrixErrorText(error)}',
               actions: <Widget>[
                 MButton(
@@ -65,7 +69,7 @@ class SecurityPage extends ConsumerWidget {
             ? const Center(
                 child: MEmptyState(
                   title: 'Not available',
-                  description: 'This account cannot show its backup.',
+                  description: 'This account cannot show backup or sessions.',
                 ),
               )
             : _SecurityBody(overview: overview),
@@ -113,6 +117,17 @@ class _SecurityBody extends ConsumerWidget {
         );
     }
 
+    final String sessionsText = switch (overview.crossSigning) {
+      'ready' =>
+        'Verify your other sessions to vouch for them. People you talk to '
+            'can then trust messages from them.',
+      'elsewhere' =>
+        'Verify this session from one of your other sessions, or enter your '
+            'recovery key.',
+      _ => 'Set up backup to start verifying your sessions.',
+    };
+    final canVerify = overview.crossSigning != 'missing';
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
       children: <Widget>[
@@ -129,11 +144,111 @@ class _SecurityBody extends ConsumerWidget {
                   const SizedBox(height: 12),
                   Align(alignment: Alignment.centerLeft, child: backupAction),
                 ],
+                const SizedBox(height: 28),
+                const MSectionHeader(title: 'Sessions'),
+                const SizedBox(height: 8),
+                Text(sessionsText, style: muted),
+                const SizedBox(height: 12),
+                for (final session in overview.sessions)
+                  _SessionRow(session: session, canVerify: canVerify),
               ],
             ),
           ),
         ),
       ],
     );
+  }
+}
+
+class _SessionRow extends ConsumerWidget {
+  const _SessionRow({required this.session, required this.canVerify});
+
+  final OwnSession session;
+  final bool canVerify;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final label = sessionLabel(session.displayName, session.deviceId);
+    final name = session.displayName?.trim().isNotEmpty == true
+        ? session.displayName!.trim()
+        : session.deviceId;
+    final details = <String>[
+      if (name != session.deviceId) session.deviceId,
+      if (session.isCurrent) 'This session',
+    ].join(' · ');
+    final offerVerify =
+        canVerify &&
+        !session.isCurrent &&
+        !session.verified &&
+        session.canVerify;
+
+    return MListTile(
+      title: Text(name),
+      subtitle: details.isEmpty ? null : Text(details),
+      semanticLabel:
+          '$label, ${session.verified ? 'verified' : 'not verified'}'
+          '${session.isCurrent ? ', this session' : ''}',
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          // Verified is the normal state; only an unverified session is
+          // marked.
+          if (!session.verified)
+            const MBadge(
+              variant: MBadgeVariant.outline,
+              child: Text('Not verified'),
+            ),
+          if (offerVerify) ...<Widget>[
+            const SizedBox(width: 8),
+            MButton(
+              size: MButtonSize.sm,
+              variant: MButtonVariant.outline,
+              onPressed: () => _verify(context, ref, label),
+              child: const Text('Verify'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _verify(
+    BuildContext context,
+    WidgetRef ref,
+    String label,
+  ) async {
+    final service = ref.read(matrixServiceProvider);
+    final userId = ref.read(currentUserIdProvider);
+    if (service is! SecurityService || userId == null) return;
+    final String flowId;
+    try {
+      flowId = await (service as SecurityService).requestSessionVerification(
+        session.deviceId,
+      );
+    } on Object catch (error) {
+      if (!context.mounted) return;
+      await showMDialog<void>(
+        context,
+        builder: (ctx) => MDialogContent(
+          title: 'Could not start verification',
+          content: Text(matrixErrorText(error)),
+          actions: <Widget>[
+            MButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+    if (!context.mounted) return;
+    await showVerificationDialog(
+      context,
+      userId: userId,
+      flowId: flowId,
+      otherSession: label,
+    );
+    ref.invalidate(securityOverviewProvider);
   }
 }

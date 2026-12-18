@@ -300,7 +300,7 @@ pub struct ReactionEvent {
 }
 
 /// Emoji pair for SAS verification display.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct SasEmoji {
     pub symbol: String,
     pub description: String,
@@ -342,6 +342,30 @@ pub struct SecurityOverview {
     pub this_session_verified: bool,
     /// The current session first, then the rest by when they were last seen.
     pub sessions: Vec<OwnSession>,
+}
+
+/// A request from another session to verify this one, not answered yet.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct IncomingVerification {
+    pub user_id: String,
+    pub flow_id: String,
+    pub device_id: String,
+    pub device_name: Option<String>,
+}
+
+/// Where an emoji verification stands.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct VerificationStatus {
+    /// `waiting` (we asked, they have not answered), `incoming` (they
+    /// asked, we have not answered), `ready` (both agreed; the side that
+    /// asked starts the emoji comparison), `sas_offered` (they started the
+    /// comparison; accept it), `starting`, `compare` (emojis are ready),
+    /// `confirmed` (we confirmed; waiting for them), `done` or `cancelled`.
+    pub state: String,
+    pub we_started: bool,
+    pub emojis: Vec<SasEmoji>,
+    pub cancel_reason: Option<String>,
+    pub cancelled_by_us: bool,
 }
 
 /// A received read receipt event.

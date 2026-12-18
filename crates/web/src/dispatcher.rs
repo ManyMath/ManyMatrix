@@ -1112,6 +1112,29 @@ pub async fn dispatch(method: &str, args_json: &str) -> Result<serde_json::Value
             let overview = client.security_overview().await.map_err(sdk_err)?;
             serde_json::to_value(&overview).map_err(serde_err)
         }
+        "e2ee.incoming_verifications" => {
+            let client = get_client()?;
+            let requests = client.incoming_verifications().await.map_err(sdk_err)?;
+            Ok(serde_json::json!({"requests": requests}))
+        }
+        "e2ee.verification_status" => {
+            let args: VerificationFlowArgs = serde_json::from_str(args_json).map_err(serde_err)?;
+            let client = get_client()?;
+            let status = client
+                .verification_status(&args.user_id, &args.flow_id)
+                .await
+                .map_err(sdk_err)?;
+            serde_json::to_value(&status).map_err(serde_err)
+        }
+        "e2ee.sas_mismatch" => {
+            let args: VerificationFlowArgs = serde_json::from_str(args_json).map_err(serde_err)?;
+            let client = get_client()?;
+            client
+                .sas_mismatch(&args.user_id, &args.flow_id)
+                .await
+                .map_err(sdk_err)?;
+            Ok(serde_json::json!({}))
+        }
         "events.subscribe" => {
             let client = get_client()?;
             if EVENTS_SUBSCRIBED.swap(true, Ordering::Relaxed) {
