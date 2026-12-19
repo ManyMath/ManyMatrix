@@ -190,19 +190,19 @@ class _RoomIdentitySection extends ConsumerWidget {
         rights != null &&
         (rights.canSetName || rights.canSetTopic);
 
-    return MInsetPanel(
-      padding: const EdgeInsets.all(12),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: details.when(
         loading: () => const MSectionHeader(
-          title: 'Identity',
-          description: 'Loading room identity.',
+          title: 'Details',
+          description: 'Loading room details.',
         ),
         error: (error, _) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             MSectionHeader(
-              title: 'Identity',
+              title: 'Details',
               description: roomId,
               descriptionMaxLines: 2,
               actions: <Widget>[
@@ -256,7 +256,7 @@ class _RoomIdentityDetails extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         MSectionHeader(
-          title: 'Identity',
+          title: 'Details',
           actions: <Widget>[
             if (onEdit != null)
               MButton(
@@ -276,13 +276,13 @@ class _RoomIdentityDetails extends StatelessWidget {
         _IdentityRow(label: 'Room ID', value: details.roomId),
         const SizedBox(height: 8),
         if (details.canonicalAlias != null)
-          _IdentityRow(label: 'Canonical alias', value: details.canonicalAlias!)
+          _IdentityRow(label: 'Main alias', value: details.canonicalAlias!)
         else
-          _IdentityRow(label: 'Canonical alias', value: 'Not set', muted: true),
+          _IdentityRow(label: 'Main alias', value: 'Not set', muted: true),
         const SizedBox(height: 8),
         _IdentityRow(
           label: 'Aliases',
-          value: aliases.isEmpty ? 'No aliases registered' : aliases.join(', '),
+          value: aliases.isEmpty ? 'None' : aliases.join(', '),
           muted: aliases.isEmpty,
         ),
       ],
@@ -464,8 +464,8 @@ class _EncryptionSectionState extends ConsumerState<_EncryptionSection> {
   Widget build(BuildContext context) {
     final encryption = ref.watch(roomEncryptionProvider(widget.roomId));
 
-    return MInsetPanel(
-      padding: const EdgeInsets.all(12),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: encryption.when(
         loading: () => const MSectionHeader(
           title: 'Encryption',
@@ -520,12 +520,6 @@ class _EncryptionSectionState extends ConsumerState<_EncryptionSection> {
               ? 'Encryption is off for this room. You do not have permission to turn it on.'
               : 'Encryption is off for this room. Once enabled, it cannot be turned off.',
           descriptionMaxLines: 4,
-          status: MBadge(
-            variant: encrypted
-                ? MBadgeVariant.secondary
-                : MBadgeVariant.outline,
-            child: Text(encrypted ? 'Encrypted' : 'Off'),
-          ),
           actions: encrypted || !canEnable
               ? const <Widget>[]
               : <Widget>[

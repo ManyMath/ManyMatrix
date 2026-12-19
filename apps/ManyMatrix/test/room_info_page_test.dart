@@ -392,7 +392,7 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('Identity'), findsOneWidget);
+      expect(find.text('Details'), findsOneWidget);
       expect(find.text('Topic'), findsOneWidget);
       expect(find.text('Food and music for Friday'), findsOneWidget);
       expect(find.text('!room:example.org'), findsOneWidget);
@@ -435,7 +435,10 @@ void main() {
       await tester.pump();
 
       expect(find.text('Encryption'), findsOneWidget);
-      expect(find.text('Encrypted'), findsOneWidget);
+      expect(
+        find.text('New messages in this room are encrypted.'),
+        findsOneWidget,
+      );
       expect(find.widgetWithText(MButton, 'Enable encryption'), findsNothing);
     });
 
@@ -448,7 +451,7 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('Off'), findsOneWidget);
+      expect(find.textContaining('Encryption is off'), findsOneWidget);
       await tester.tap(find.widgetWithText(MButton, 'Enable encryption'));
       await tester.pump();
       expect(find.text('Enable encryption?'), findsOneWidget);
@@ -459,7 +462,10 @@ void main() {
       await tester.pump();
 
       expect(service.enableEncryptionCalls, 1);
-      expect(find.text('Encrypted'), findsOneWidget);
+      expect(
+        find.text('New messages in this room are encrypted.'),
+        findsOneWidget,
+      );
       expect(find.widgetWithText(MButton, 'Enable encryption'), findsNothing);
     });
 
@@ -486,7 +492,7 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(find.text('Off'), findsOneWidget);
+      expect(find.textContaining('Encryption is off'), findsOneWidget);
       expect(find.widgetWithText(MButton, 'Enable encryption'), findsNothing);
       expect(
         find.textContaining('You do not have permission to turn it on.'),
@@ -535,7 +541,7 @@ void main() {
         find.textContaining('Could not enable encryption'),
         findsOneWidget,
       );
-      expect(find.text('Off'), findsOneWidget);
+      expect(find.textContaining('Encryption is off'), findsOneWidget);
     });
 
     testWidgets('ignores encryption completion after navigating away', (
