@@ -11,6 +11,9 @@ use manymatrix_core::{
 use test_harness::{ServerKind, TestHomeserver};
 use tracing_subscriber::EnvFilter;
 
+const SAS_EMOJI_TABLE: &str =
+    include_str!("../../../apps/ManyMatrix/fonts/noto-emoji-sas/sas-emoji.json");
+
 fn init_tracing() {
     let _ = tracing_subscriber::fmt()
         .with_env_filter(
@@ -251,6 +254,19 @@ async fn sessions_verify_each_other_by_comparing_emoji(kind: ServerKind) -> Resu
         .await?;
         assert_eq!(ours.emojis.len(), 7);
         assert_eq!(ours.emojis, theirs.emojis);
+        // The app draws these from a font cut to the table it bundles.
+        let table: Vec<serde_json::Value> = serde_json::from_str(SAS_EMOJI_TABLE)?;
+        for emoji in &ours.emojis {
+            assert!(
+                table
+                    .iter()
+                    .any(|entry| entry["emoji"] == emoji.symbol.as_str()
+                        && entry["description"] == emoji.description.as_str()),
+                "{} {} is not in the bundled table",
+                emoji.symbol,
+                emoji.description
+            );
+        }
         assert!(ours.we_started);
 
         first.confirm_sas(&user_id, &flow_id).await?;

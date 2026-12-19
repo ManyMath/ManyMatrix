@@ -299,6 +299,8 @@ void main() {
     expect(find.textContaining('shows the same emojis'), findsOneWidget);
     for (final emoji in _emojis) {
       expect(find.text(emoji.description), findsOneWidget);
+      final symbol = tester.widget<Text>(find.text(emoji.symbol));
+      expect(symbol.style?.fontFamilyFallback, contains(sasEmojiFontFamily));
     }
 
     await tester.tap(find.widgetWithText(MButton, 'They match'));

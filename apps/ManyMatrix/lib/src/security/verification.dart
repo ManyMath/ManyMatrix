@@ -19,6 +19,16 @@ const verificationPollInterval = Duration(milliseconds: 700);
 /// one.
 const incomingVerificationPollInterval = Duration(seconds: 3);
 
+/// The bundled font that holds the 64 emoji of the Matrix verification
+/// table, so the comparison draws without downloading a font.
+const sasEmojiFontFamily = 'NotoColorEmojiSas';
+
+/// How an emoji to compare is drawn.
+const sasEmojiStyle = TextStyle(
+  fontSize: 30,
+  fontFamilyFallback: <String>[sasEmojiFontFamily],
+);
+
 /// How a message names a session: its display name with its ID, since
 /// sessions of the same app share a name, or the ID alone.
 String sessionLabel(String? displayName, String deviceId) {
@@ -177,10 +187,7 @@ class _VerificationDialog extends HookConsumerWidget {
                     child: Column(
                       children: <Widget>[
                         ExcludeSemantics(
-                          child: Text(
-                            emoji.symbol,
-                            style: const TextStyle(fontSize: 30),
-                          ),
+                          child: Text(emoji.symbol, style: sasEmojiStyle),
                         ),
                         const SizedBox(height: 4),
                         Text(

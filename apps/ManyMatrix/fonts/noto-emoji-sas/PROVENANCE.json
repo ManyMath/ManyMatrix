@@ -1,0 +1,31 @@
+{
+  "family": "noto-color-emoji-sas",
+  "installed_font_files_sha256": {
+    "NotoColorEmoji-SAS.ttf": "dbf6f73af8026dfceb4574ef457cceaf34545788516c4bc4e5f6a7c06fdd4927"
+  },
+  "license": {
+    "sha256": "e5344edc97be32f610af0b89202dc09dd859fdc4a9005ea43ce5d21598595709",
+    "spdx": "OFL-1.1",
+    "url": "https://github.com/googlefonts/noto-emoji/blob/6c211821b8442ab3683a502f9a79b2034293fced/fonts/LICENSE"
+  },
+  "metadata_verified_from_every_bundled_ttf": {
+    "copyright": "Copyright 2022 Google Inc.",
+    "version": "Version 2.047;GOOG;noto-emoji:20240827:6c211821b8442ab3683a502f9a79b2034293fced"
+  },
+  "schema": 1,
+  "source": {
+    "file": "Noto Color Emoji 2.047, COLRv1 build (fonts/Noto-COLRv1.ttf upstream)",
+    "limitation": "The source bytes were taken from a local vendored copy of the 2.047 COLRv1 font, without network access. Its embedded name table matches the upstream release; byte identity with the upstream file was not checked.",
+    "repository": "https://github.com/googlefonts/noto-emoji",
+    "revision": "6c211821b8442ab3683a502f9a79b2034293fced"
+  },
+  "source_font_files_sha256": {
+    "NotoColorEmoji.ttf": "23549f29b5ad741fcb4c025b8dc44652ff0f459892467ebcccec1e6bbe839b44"
+  },
+  "subset": {
+    "command": "pyftsubset NotoColorEmoji.ttf --unicodes=U+231B,U+23F0,U+2601,U+2602,U+260E,U+2693,U+26BD,U+2702,U+2708,U+270F,U+2764,U+FE0F,U+1F30F,U+1F319,U+1F333,U+1F335,U+1F337,U+1F33D,U+1F344,U+1F34C,U+1F34E,U+1F353,U+1F355,U+1F381,U+1F382,U+1F385,U+1F3A7,U+1F3A9,U+1F3B8,U+1F3BA,U+1F3C1,U+1F3C6,U+1F40E,U+1F413,U+1F418,U+1F419,U+1F41F,U+1F422,U+1F427,U+1F430,U+1F431,U+1F436,U+1F437,U+1F43C,U+1F44D,U+1F453,U+1F4A1,U+1F4C1,U+1F4CC,U+1F4CE,U+1F4D5,U+1F511,U+1F512,U+1F514,U+1F525,U+1F527,U+1F528,U+1F600,U+1F680,U+1F682,U+1F6B2,U+1F916,U+1F981,U+1F984,U+1F98B --layout-features='*' --name-IDs='*' --name-languages='*' --no-hinting --output-file=NotoColorEmoji-SAS.ttf",
+    "format": "COLRv1",
+    "glyphs": "the 64 emoji of the Matrix SAS table in sas-emoji.json",
+    "tool": "fonttools 4.63.0"
+  }
+}

@@ -45,6 +45,9 @@ required_files=(
   chat/index.html
   chat/flutter_bootstrap.js
   chat/assets/fonts/roboto/Roboto-Regular.ttf
+  chat/assets/fonts/noto-emoji-sas/NotoColorEmoji-SAS.ttf
+  chat/assets/fonts/noto-emoji-sas/OFL.txt
+  chat/assets/fonts/noto-emoji-sas/PROVENANCE.json
   chat/main.dart.js
   chat/manymatrix_worker.js
   chat/manymatrix_worker_protocol.mjs
@@ -58,7 +61,8 @@ for relative_path in "${required_files[@]}"; do
   }
 done
 
-python3 "$script_dir/verify_font_notices.py" "$dist_dir/assets/brand/fonts"
+python3 "$script_dir/verify_font_notices.py" "$dist_dir/assets/brand/fonts" inter jetbrains-mono
+python3 "$script_dir/verify_font_notices.py" "$dist_dir/chat/assets/fonts" noto-emoji-sas
 
 grep -Fq '<meta name="robots" content="noindex">' "$dist_dir/404.html" || {
   echo "distribution 404 page must be excluded from indexing" >&2
@@ -99,6 +103,10 @@ grep -Fq 'canvasKitBaseUrl:"canvaskit/"' <(tr -d ' \n' <"$dist_dir/chat/flutter_
 }
 grep -Fq '"family":"Roboto"' <(tr -d ' \n' <"$dist_dir/chat/assets/FontManifest.json") || {
   echo "the chat app does not bundle the Roboto family" >&2
+  exit 1
+}
+grep -Fq '"family":"NotoColorEmojiSas"' <(tr -d ' \n' <"$dist_dir/chat/assets/FontManifest.json") || {
+  echo "the chat app does not bundle the verification emoji" >&2
   exit 1
 }
 

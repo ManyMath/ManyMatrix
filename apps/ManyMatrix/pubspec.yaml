@@ -72,6 +72,8 @@ flutter:
   uses-material-design: true
   assets:
     - fonts/roboto/LICENSE.txt
+    - fonts/noto-emoji-sas/OFL.txt
+    - fonts/noto-emoji-sas/PROVENANCE.json
   fonts:
     # Flutter web downloads a family named "Roboto" from fonts.gstatic.com
     # unless the app declares it. Bundled so the app makes no outside
@@ -79,3 +81,8 @@ flutter:
     - family: Roboto
       fonts:
         - asset: fonts/roboto/Roboto-Regular.ttf
+    # The 64 emoji of the Matrix verification table, so the emoji comparison
+    # draws without downloading a font. Other emoji use the engine's fallback.
+    - family: NotoColorEmojiSas
+      fonts:
+        - asset: fonts/noto-emoji-sas/NotoColorEmoji-SAS.ttf

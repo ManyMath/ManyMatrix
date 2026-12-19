@@ -1,0 +1,322 @@
+[
+  {
+    "number": 0,
+    "emoji": "🐶",
+    "description": "Dog"
+  },
+  {
+    "number": 1,
+    "emoji": "🐱",
+    "description": "Cat"
+  },
+  {
+    "number": 2,
+    "emoji": "🦁",
+    "description": "Lion"
+  },
+  {
+    "number": 3,
+    "emoji": "🐎",
+    "description": "Horse"
+  },
+  {
+    "number": 4,
+    "emoji": "🦄",
+    "description": "Unicorn"
+  },
+  {
+    "number": 5,
+    "emoji": "🐷",
+    "description": "Pig"
+  },
+  {
+    "number": 6,
+    "emoji": "🐘",
+    "description": "Elephant"
+  },
+  {
+    "number": 7,
+    "emoji": "🐰",
+    "description": "Rabbit"
+  },
+  {
+    "number": 8,
+    "emoji": "🐼",
+    "description": "Panda"
+  },
+  {
+    "number": 9,
+    "emoji": "🐓",
+    "description": "Rooster"
+  },
+  {
+    "number": 10,
+    "emoji": "🐧",
+    "description": "Penguin"
+  },
+  {
+    "number": 11,
+    "emoji": "🐢",
+    "description": "Turtle"
+  },
+  {
+    "number": 12,
+    "emoji": "🐟",
+    "description": "Fish"
+  },
+  {
+    "number": 13,
+    "emoji": "🐙",
+    "description": "Octopus"
+  },
+  {
+    "number": 14,
+    "emoji": "🦋",
+    "description": "Butterfly"
+  },
+  {
+    "number": 15,
+    "emoji": "🌷",
+    "description": "Flower"
+  },
+  {
+    "number": 16,
+    "emoji": "🌳",
+    "description": "Tree"
+  },
+  {
+    "number": 17,
+    "emoji": "🌵",
+    "description": "Cactus"
+  },
+  {
+    "number": 18,
+    "emoji": "🍄",
+    "description": "Mushroom"
+  },
+  {
+    "number": 19,
+    "emoji": "🌏",
+    "description": "Globe"
+  },
+  {
+    "number": 20,
+    "emoji": "🌙",
+    "description": "Moon"
+  },
+  {
+    "number": 21,
+    "emoji": "☁️",
+    "description": "Cloud"
+  },
+  {
+    "number": 22,
+    "emoji": "🔥",
+    "description": "Fire"
+  },
+  {
+    "number": 23,
+    "emoji": "🍌",
+    "description": "Banana"
+  },
+  {
+    "number": 24,
+    "emoji": "🍎",
+    "description": "Apple"
+  },
+  {
+    "number": 25,
+    "emoji": "🍓",
+    "description": "Strawberry"
+  },
+  {
+    "number": 26,
+    "emoji": "🌽",
+    "description": "Corn"
+  },
+  {
+    "number": 27,
+    "emoji": "🍕",
+    "description": "Pizza"
+  },
+  {
+    "number": 28,
+    "emoji": "🎂",
+    "description": "Cake"
+  },
+  {
+    "number": 29,
+    "emoji": "❤️",
+    "description": "Heart"
+  },
+  {
+    "number": 30,
+    "emoji": "😀",
+    "description": "Smiley"
+  },
+  {
+    "number": 31,
+    "emoji": "🤖",
+    "description": "Robot"
+  },
+  {
+    "number": 32,
+    "emoji": "🎩",
+    "description": "Hat"
+  },
+  {
+    "number": 33,
+    "emoji": "👓",
+    "description": "Glasses"
+  },
+  {
+    "number": 34,
+    "emoji": "🔧",
+    "description": "Spanner"
+  },
+  {
+    "number": 35,
+    "emoji": "🎅",
+    "description": "Santa"
+  },
+  {
+    "number": 36,
+    "emoji": "👍",
+    "description": "Thumbs Up"
+  },
+  {
+    "number": 37,
+    "emoji": "☂️",
+    "description": "Umbrella"
+  },
+  {
+    "number": 38,
+    "emoji": "⌛",
+    "description": "Hourglass"
+  },
+  {
+    "number": 39,
+    "emoji": "⏰",
+    "description": "Clock"
+  },
+  {
+    "number": 40,
+    "emoji": "🎁",
+    "description": "Gift"
+  },
+  {
+    "number": 41,
+    "emoji": "💡",
+    "description": "Light Bulb"
+  },
+  {
+    "number": 42,
+    "emoji": "📕",
+    "description": "Book"
+  },
+  {
+    "number": 43,
+    "emoji": "✏️",
+    "description": "Pencil"
+  },
+  {
+    "number": 44,
+    "emoji": "📎",
+    "description": "Paperclip"
+  },
+  {
+    "number": 45,
+    "emoji": "✂️",
+    "description": "Scissors"
+  },
+  {
+    "number": 46,
+    "emoji": "🔒",
+    "description": "Lock"
+  },
+  {
+    "number": 47,
+    "emoji": "🔑",
+    "description": "Key"
+  },
+  {
+    "number": 48,
+    "emoji": "🔨",
+    "description": "Hammer"
+  },
+  {
+    "number": 49,
+    "emoji": "☎️",
+    "description": "Telephone"
+  },
+  {
+    "number": 50,
+    "emoji": "🏁",
+    "description": "Flag"
+  },
+  {
+    "number": 51,
+    "emoji": "🚂",
+    "description": "Train"
+  },
+  {
+    "number": 52,
+    "emoji": "🚲",
+    "description": "Bicycle"
+  },
+  {
+    "number": 53,
+    "emoji": "✈️",
+    "description": "Aeroplane"
+  },
+  {
+    "number": 54,
+    "emoji": "🚀",
+    "description": "Rocket"
+  },
+  {
+    "number": 55,
+    "emoji": "🏆",
+    "description": "Trophy"
+  },
+  {
+    "number": 56,
+    "emoji": "⚽",
+    "description": "Ball"
+  },
+  {
+    "number": 57,
+    "emoji": "🎸",
+    "description": "Guitar"
+  },
+  {
+    "number": 58,
+    "emoji": "🎺",
+    "description": "Trumpet"
+  },
+  {
+    "number": 59,
+    "emoji": "🔔",
+    "description": "Bell"
+  },
+  {
+    "number": 60,
+    "emoji": "⚓",
+    "description": "Anchor"
+  },
+  {
+    "number": 61,
+    "emoji": "🎧",
+    "description": "Headphones"
+  },
+  {
+    "number": 62,
+    "emoji": "📁",
+    "description": "Folder"
+  },
+  {
+    "number": 63,
+    "emoji": "📌",
+    "description": "Pin"
+  }
+]
