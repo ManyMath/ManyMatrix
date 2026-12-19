@@ -370,10 +370,7 @@ class ChatView extends HookConsumerWidget {
                     );
                   }
                   return const Center(
-                    child: MEmptyState(
-                      title: 'No messages yet',
-                      description: 'Say hi to start the conversation.',
-                    ),
+                    child: MEmptyState(title: 'No messages yet'),
                   );
                 }
                 final loadedReplyCounts = <String, int>{};
@@ -699,10 +696,7 @@ class _ThreadPanel extends ConsumerWidget {
                             ),
                             data: (_) => const Padding(
                               padding: EdgeInsets.all(12),
-                              child: MEmptyState(
-                                title: 'No replies yet',
-                                description: 'Write the first reply below.',
-                              ),
+                              child: MEmptyState(title: 'No replies yet'),
                             ),
                           )
                         : ListView.builder(

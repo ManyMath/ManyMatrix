@@ -286,13 +286,7 @@ class _TwoPaneBody extends ConsumerWidget {
         Container(width: 1, color: theme.colors.border),
         Expanded(
           child: selectedRoomId == null
-              ? const Center(
-                  child: MEmptyState(
-                    title: 'Choose a conversation',
-                    description:
-                        'Select a room from the list to read and send messages.',
-                  ),
-                )
+              ? const Center(child: MEmptyState(title: 'No room selected'))
               : ChatView(
                   key: ValueKey(selectedRoomId),
                   roomId: selectedRoomId,
@@ -458,7 +452,6 @@ class _RoomListBody extends HookConsumerWidget {
       return Center(
         child: MEmptyState(
           title: 'No rooms yet',
-          description: 'Create a room or join one by room ID or alias.',
           actions: <Widget>[
             MButton(
               onPressed: () => showCreateRoomDialog(context, ref),
@@ -478,10 +471,7 @@ class _RoomListBody extends HookConsumerWidget {
       final unreadOnly = filter.value == _RoomFilter.unread;
       return Center(
         child: MEmptyState(
-          title: unreadOnly ? 'You are all caught up' : 'No matching rooms',
-          description: unreadOnly
-              ? 'There are no unread conversations.'
-              : 'Try a different room name or message.',
+          title: unreadOnly ? 'No unread rooms' : 'No matching rooms',
           actions: <Widget>[
             MButton(
               variant: MButtonVariant.outline,

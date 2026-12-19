@@ -64,7 +64,6 @@ class _InviteDialogBody extends HookConsumerWidget {
       canPop: !inviting.value,
       child: MDialogContent(
         title: 'Invite to room',
-        description: 'Enter the Matrix user ID to invite (@user:example.org).',
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

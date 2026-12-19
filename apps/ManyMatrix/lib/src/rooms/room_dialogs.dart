@@ -82,7 +82,7 @@ class _CreateRoomDialogBody extends HookConsumerWidget {
         }
         if (!ready) {
           status.value =
-              'Room created. Waiting for its first sync before opening it.';
+              'The room was created but cannot be opened yet. Check again in a moment.';
           return;
         }
         ref.read(selectedRoomIdProvider.notifier).state = roomId;
@@ -91,7 +91,7 @@ class _CreateRoomDialogBody extends HookConsumerWidget {
         if (context.mounted) {
           error.value = createdRoomId.value == null
               ? 'Could not create room: ${matrixErrorText(err)}'
-              : 'The room was created, but its sync check failed: ${matrixErrorText(err)}';
+              : 'The room was created but could not be opened: ${matrixErrorText(err)}';
         }
       } finally {
         if (context.mounted) creating.value = false;
@@ -230,8 +230,6 @@ class _JoinRoomDialogBody extends HookConsumerWidget {
       canPop: !joining.value,
       child: MDialogContent(
         title: 'Join room',
-        description:
-            'Enter a room ID (!abc:example.org) or alias (#room:example.org).',
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

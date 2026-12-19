@@ -161,13 +161,13 @@ class ThreadsPage extends HookConsumerWidget {
                       query.isNotEmpty || filter.value == _ThreadFilter.unread;
                   return Center(
                     child: MEmptyState(
-                      title: filtered
+                      title: query.isNotEmpty
                           ? 'No matching threads'
+                          : filter.value == _ThreadFilter.unread
+                          ? 'No unread threads'
                           : 'No recent threads',
-                      description: filter.value == _ThreadFilter.unread
-                          ? 'There are no unread thread replies.'
-                          : filtered
-                          ? 'Try a different room, author, or message.'
+                      description: filtered
+                          ? null
                           : 'Start a thread from any message in a room.',
                     ),
                   );

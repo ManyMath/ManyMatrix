@@ -270,7 +270,7 @@ class LoginPage extends HookConsumerWidget {
             description: creating
                 ? 'On a homeserver that lets new accounts sign up.'
                 : recovery == null
-                ? 'Connect to your homeserver.'
+                ? null
                 : 'Reconnect ${recovery.label} on ${recovery.homeserverUrl}.',
             leading: const ManyMatrixMark(size: 42),
           ),

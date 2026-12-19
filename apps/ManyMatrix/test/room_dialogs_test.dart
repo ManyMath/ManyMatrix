@@ -396,7 +396,7 @@ void main() {
       expect(service.lastCreatedName, isNull);
       expect(find.text('!new:example.org'), findsWidgets);
       expect(find.byType(ChatView), findsOneWidget);
-      expect(find.text('Choose a conversation'), findsNothing);
+      expect(find.text('No room selected'), findsNothing);
     });
 
     testWidgets(
@@ -431,7 +431,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 250));
       }
 
-      expect(find.textContaining('Waiting for its first sync'), findsOneWidget);
+      expect(find.textContaining('cannot be opened yet'), findsOneWidget);
       expect(find.widgetWithText(MButton, 'Check again'), findsOneWidget);
       expect(find.widgetWithText(MButton, 'Close'), findsOneWidget);
       expect(find.widgetWithText(MButton, 'Cancel'), findsNothing);
@@ -512,7 +512,7 @@ void main() {
       expect(find.text('#existing:example.org'), findsWidgets);
       expect(find.text('No messages yet'), findsWidgets);
       expect(find.byType(ChatView), findsOneWidget);
-      expect(find.text('Choose a conversation'), findsNothing);
+      expect(find.text('No room selected'), findsNothing);
 
       final container = ProviderScope.containerOf(
         tester.element(find.byType(RoomTile).first),
@@ -640,7 +640,7 @@ void main() {
       expect(find.text('Project Room'), findsWidgets);
       expect(find.text('No messages yet'), findsWidgets);
       expect(find.byType(ChatView), findsOneWidget);
-      expect(find.text('Choose a conversation'), findsNothing);
+      expect(find.text('No room selected'), findsNothing);
 
       final container = ProviderScope.containerOf(
         tester.element(find.byType(RoomTile).first),
@@ -656,7 +656,7 @@ void main() {
       expect(find.text('Project Room'), findsWidgets);
       expect(find.text('No messages yet'), findsWidgets);
       expect(find.byType(ChatView), findsOneWidget);
-      expect(find.text('Choose a conversation'), findsNothing);
+      expect(find.text('No room selected'), findsNothing);
       expect(container.read(selectedRoomIdProvider), '!invite:example.org');
     });
 
@@ -1033,7 +1033,7 @@ void main() {
         ];
       await _pumpToRooms(tester, service);
 
-      expect(find.text('Choose a conversation'), findsOneWidget);
+      expect(find.text('No room selected'), findsOneWidget);
       // The header's text buttons are words only.
       final header = find.byType(MAppHeader);
       expect(
