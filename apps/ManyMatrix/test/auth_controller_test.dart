@@ -655,6 +655,62 @@ void main() {
     expect(cleaned.single, isNot(account.id));
   });
 
+  test('signing in to a saved account again keeps the saved one', () async {
+    const account = SavedAccount(
+      id: 'saved',
+      label: '@alice:example.org',
+      homeserverUrl: 'https://example.org',
+      userId: '@alice:example.org',
+    );
+    SharedPreferences.setMockInitialValues(_savedAccountPrefs(account));
+    final services = <String, _RecordingMatrixService>{};
+    final cleaned = <String>[];
+    final container = ProviderContainer(
+      overrides: <Override>[
+        matrixServiceProvider.overrideWith((ref) {
+          final activeId = ref.watch(activeAccountIdProvider) ?? 'pending';
+          return services.putIfAbsent(
+            activeId,
+            () => activeId == account.id
+                ? _RecordingMatrixService(restoreUserId: '@alice:example.org')
+                : _RecordingMatrixService(loginUserId: '@alice:example.org'),
+          );
+        }),
+        accountLocalDataCleanerProvider.overrideWithValue((value) async {
+          cleaned.add(value.id);
+        }),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    expect(container.read(authControllerProvider), isA<AuthRestoring>());
+    await pumpEventQueue();
+    expect(container.read(authControllerProvider), isA<AuthAuthenticated>());
+
+    final error = await container
+        .read(authControllerProvider.notifier)
+        .signIn(
+          homeserverUrl: 'https://example.org',
+          username: 'alice',
+          password: 'secret',
+          restorePreviousAccountOnFailure: true,
+        );
+
+    expect(
+      error,
+      '@alice:example.org is already in your accounts. Switch to it from '
+      'Accounts.',
+    );
+    expect(container.read(accountsProvider), const <SavedAccount>[account]);
+    expect(container.read(activeAccountIdProvider), account.id);
+    expect(container.read(authControllerProvider), isA<AuthAuthenticated>());
+    final added = services.entries.singleWhere((e) => e.key != account.id);
+    expect(added.value.loginCalls, 1);
+    expect(added.value.logoutCalls, 1);
+    expect(services[account.id]!.logoutCalls, 0);
+    expect(cleaned, <String>[added.key]);
+  });
+
   test(
     'invalid restored token asks for sign-in again without forgetting account',
     () async {

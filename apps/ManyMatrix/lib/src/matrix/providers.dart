@@ -343,6 +343,13 @@ class AuthController extends Notifier<AuthState> {
         )) {
           return 'The active account changed while signing in. Try again.';
         }
+        // A second saved copy of the same account would show up as an
+        // identical row in Accounts, so keep the one already saved.
+        if (ref
+            .read(accountsProvider)
+            .any((saved) => saved.id != account.id && saved.userId == userId)) {
+          throw _AlreadySavedAccount(userId);
+        }
         await ref
             .read(accountsControllerProvider)
             .update(
@@ -365,7 +372,9 @@ class AuthController extends Notifier<AuthState> {
         );
         return null;
       } on Object catch (error) {
-        var message = createAccount
+        var message = error is _AlreadySavedAccount
+            ? error.message
+            : createAccount
             ? friendlySignUpError(error)
             : friendlyLoginError(error);
         try {
@@ -542,6 +551,15 @@ class AuthController extends Notifier<AuthState> {
         '${account.label} from this device. $next Accounts > Forget to try '
         'again.';
   }
+}
+
+class _AlreadySavedAccount implements Exception {
+  const _AlreadySavedAccount(this.userId);
+
+  final String userId;
+
+  String get message =>
+      '$userId is already in your accounts. Switch to it from Accounts.';
 }
 
 final authControllerProvider = NotifierProvider<AuthController, AuthState>(
