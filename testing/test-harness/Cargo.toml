@@ -7,7 +7,7 @@ publish = false
 
 [features]
 default = ["embedded-tests"]
-embedded-tests = ["dep:tuwunel-embed"]
+embedded-tests = ["dep:tuwunel-embed", "dep:tuwunel", "dep:tuwunel_core", "dep:tuwunel_router", "dep:figment"]
 docker-tests = ["dep:testcontainers"]
 shadow-tests = ["dep:serde_yaml", "dep:toml", "dep:shadow-common"]
 hosted-tests = []
@@ -19,6 +19,11 @@ path = "src/bin/web_e2e_actor.rs"
 [[bin]]
 name = "spike_homeserver"
 path = "src/bin/spike_homeserver.rs"
+required-features = ["embedded-tests"]
+
+[[bin]]
+name = "showcase_homeserver"
+path = "src/bin/showcase_homeserver.rs"
 required-features = ["embedded-tests"]
 
 [dependencies]
@@ -40,6 +45,12 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 testcontainers = { version = "0.23", features = ["http_wait"], optional = true }
 tuwunel-embed = { git = "https://github.com/sneurlax/tuwunel", rev = "3c69fdd5", optional = true }
+# The showcase homeserver configures an application service, which the
+# embed Builder cannot, so it starts the server itself.
+tuwunel = { path = "../tuwunel/src/main", default-features = false, optional = true }
+tuwunel_core = { path = "../tuwunel/src/core", default-features = false, optional = true }
+tuwunel_router = { path = "../tuwunel/src/router", default-features = false, optional = true }
+figment = { version = "0.10", default-features = false, optional = true }
 reqwest = { workspace = true, features = ["json"] }
 hmac = "0.12"
 sha1 = "0.10"

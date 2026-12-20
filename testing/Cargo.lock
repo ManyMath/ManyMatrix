@@ -5332,6 +5332,7 @@ name = "test-harness"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "figment",
  "futures-util",
  "hex",
  "hmac",
@@ -5351,7 +5352,10 @@ dependencies = [
  "toml 0.8.23",
  "tracing",
  "tracing-subscriber",
+ "tuwunel",
  "tuwunel-embed",
+ "tuwunel_core",
+ "tuwunel_router",
 ]
 
 [[package]]
