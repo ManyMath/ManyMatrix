@@ -1,0 +1,29 @@
+{
+  "repo": "https://github.com/ManyMath/ManyMatrix",
+  "libraries": [
+    {
+      "name": "manymatrix-core",
+      "kind": "crate",
+      "url": "https://github.com/ManyMath/ManyMatrix/tree/main/crates/core",
+      "summary": "Sign in to Matrix, sync rooms and threads, and send encrypted messages and media from Rust or WebAssembly."
+    },
+    {
+      "name": "manymatrix-ffi",
+      "kind": "crate",
+      "url": "https://github.com/ManyMath/ManyMatrix/tree/main/crates/ffi",
+      "summary": "Call manymatrix-core from any language through a small C interface."
+    },
+    {
+      "name": "manymatrix",
+      "kind": "dart",
+      "url": "https://github.com/ManyMath/ManyMatrix/tree/main/flutter_plugin",
+      "summary": "Put Matrix chat in a Flutter app on desktop, mobile and the web."
+    },
+    {
+      "name": "manymatrix-cli",
+      "kind": "repo",
+      "url": "https://github.com/ManyMath/ManyMatrix/tree/main/crates/cli",
+      "summary": "Sign in, sync, list rooms and send messages from a terminal."
+    }
+  ]
+}

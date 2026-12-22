@@ -1,0 +1,37 @@
+{
+  "product": "ManyMatrix",
+  "hero": {
+    "desktop": {
+      "shot": "desktop",
+      "alt": "ManyMatrix on a Linux desktop: the room list with unread counts and mentions, and the Release planning room with a thread open below the conversation, where Priya Nair and Lin Zhou report that the Linux packages are up"
+    },
+    "phone": {
+      "shot": "phone",
+      "alt": "ManyMatrix on a phone: the Design room, a conversation about colours with thumbs up, heart and rocket reactions and a thread with two replies"
+    }
+  },
+  "platforms": [
+    {
+      "platform": "web",
+      "shot": "web",
+      "url": "manymatrix.com/chat/",
+      "title": "In the browser",
+      "caption": "Threads from every room in one list, with unread replies counted.",
+      "alt": "ManyMatrix in a browser: the threads list, with threads from Release planning, Docs, General, Design and Website, each showing its first message, latest reply and unread replies"
+    },
+    {
+      "platform": "desktop",
+      "shot": "desktop-2",
+      "title": "On the desktop",
+      "caption": "Threads open below the conversation, and mentions of you stand out.",
+      "alt": "ManyMatrix on a Linux desktop: the General room, with a lunch thread of three replies, an offsite thread of two, and a highlighted message from Mateo Silva that mentions you"
+    },
+    {
+      "platform": "phone",
+      "shot": "phone-2",
+      "title": "On your phone",
+      "caption": "Unread counts and mentions on every room.",
+      "alt": "ManyMatrix on a phone: the room list, with unread counts on General, Docs and Lin Zhou, mention badges on General and Docs, and the latest message under each room"
+    }
+  ]
+}

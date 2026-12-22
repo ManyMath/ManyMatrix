@@ -36,12 +36,23 @@ required_files=(
   index.html
   404.html
   assets/site.css
-  assets/brand/fonts/inter/OFL.txt
-  assets/brand/fonts/inter/PROVENANCE.json
+  assets/brand/fonts/manrope/OFL.txt
+  assets/brand/fonts/manrope/PROVENANCE.json
+  assets/brand/fonts/manrope/manrope-var.woff2
   assets/brand/fonts/jetbrains-mono/OFL.txt
   assets/brand/fonts/jetbrains-mono/PROVENANCE.json
   assets/brand/marks/manymatrix.svg
   assets/brand/og.png
+  assets/shots/desktop-light.png
+  assets/shots/desktop-dark.png
+  assets/shots/desktop-2-light.png
+  assets/shots/desktop-2-dark.png
+  assets/shots/web-light.png
+  assets/shots/web-dark.png
+  assets/shots/phone-light.png
+  assets/shots/phone-dark.png
+  assets/shots/phone-2-light.png
+  assets/shots/phone-2-dark.png
   chat/index.html
   chat/flutter_bootstrap.js
   chat/assets/fonts/roboto/Roboto-Regular.ttf
@@ -61,7 +72,8 @@ for relative_path in "${required_files[@]}"; do
   }
 done
 
-python3 "$script_dir/verify_font_notices.py" "$dist_dir/assets/brand/fonts" inter jetbrains-mono
+python3 "$script_dir/showcase.py" "$site_app_dir/site" --check
+python3 "$script_dir/verify_font_notices.py" "$dist_dir/assets/brand/fonts" manrope jetbrains-mono
 python3 "$script_dir/verify_font_notices.py" "$dist_dir/chat/assets/fonts" noto-emoji-sas
 
 grep -Fq '<meta name="robots" content="noindex">' "$dist_dir/404.html" || {

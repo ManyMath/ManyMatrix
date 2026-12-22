@@ -127,7 +127,7 @@ jobs:
       - name: Verify installed site font notices
         working-directory: ManyMatrix
         run: |
-          python3 apps/ManyMatrix.com/tool/verify_font_notices.py apps/ManyMatrix.com/site/assets/brand/fonts inter jetbrains-mono
+          python3 apps/ManyMatrix.com/tool/verify_font_notices.py apps/ManyMatrix.com/site/assets/brand/fonts manrope jetbrains-mono
           python3 apps/ManyMatrix.com/tool/verify_font_notices.py apps/ManyMatrix/fonts noto-emoji-sas
       - name: Analyze and test Flutter plugin
         working-directory: ManyMatrix/flutter_plugin

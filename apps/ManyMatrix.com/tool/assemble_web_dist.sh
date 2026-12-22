@@ -20,7 +20,18 @@ required_site_assets=(
   assets/site.css
   assets/brand/marks/manymatrix.svg
   assets/brand/og.png
+  assets/shots/desktop-light.png
+  assets/shots/desktop-dark.png
+  assets/shots/desktop-2-light.png
+  assets/shots/desktop-2-dark.png
+  assets/shots/web-light.png
+  assets/shots/web-dark.png
+  assets/shots/phone-light.png
+  assets/shots/phone-dark.png
+  assets/shots/phone-2-light.png
+  assets/shots/phone-2-dark.png
 )
+python3 "$script_dir/showcase.py" "$site_dir" --check
 for relative_path in "${required_site_assets[@]}"; do
   test -s "$site_dir/$relative_path" || {
     echo "missing ManyMatrix.com site artifact: $site_dir/$relative_path" >&2
@@ -67,6 +78,8 @@ fi
 rm -rf "$staging_dir"
 mkdir -p "$staging_dir/chat"
 cp -R "$site_dir/." "$staging_dir/"
+# The screenshot manifest is an input to tool/showcase.py, not a page.
+rm "$staging_dir/showcase.json"
 cp -R "$flutter_dir/." "$staging_dir/chat/"
 
 rm -rf "$dist_dir"
